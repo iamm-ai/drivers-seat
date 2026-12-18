@@ -1,0 +1,1044 @@
+/* Driver's Seat — AI Layer Styles (Light Study Book + Dark Cockpit Test) */
+
+.ds-ai-header-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+}
+
+.ds-ai-voice-switch {
+  display: inline-flex;
+  align-items: center;
+  background: #1f233b;
+  border: 1px solid #595574;
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+
+.ds-ai-voice-switch button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: #d7d4e8;
+  font: 650 0.76rem/1 var(--ds-body, system-ui, sans-serif);
+  padding: 0.36rem 0.52rem;
+  border-radius: 6px;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.ds-ai-voice-switch button:hover {
+  color: #fffaf2;
+}
+
+.ds-ai-voice-switch button[aria-pressed='true'] {
+  background: var(--ds-gold, #ffca83);
+  color: #1f192d;
+}
+
+.ds-ai-lang-select {
+  appearance: auto;
+  min-height: 32px;
+  padding: 0.25rem 0.45rem;
+  border: 1px solid #595574;
+  border-radius: 8px;
+  background: #1f233b;
+  color: #f5f1e8;
+  font: 650 0.78rem/1.2 var(--ds-body, system-ui, sans-serif);
+  cursor: pointer;
+}
+
+.ds-ai-lang-select:hover {
+  border-color: var(--ds-gold, #ffca83);
+}
+
+/* Inline voice switch inside Study Book scene tools */
+.ds-ai-book-voice-inline {
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--line, #dadfd3);
+  border-radius: 8px;
+  padding: 2px;
+  background: var(--paper, #f7f6f0);
+  gap: 2px;
+}
+
+.ds-ai-book-voice-inline button {
+  border: 0;
+  background: transparent;
+  color: var(--sub, #51635a);
+  font-size: 0.8rem;
+  font-weight: 650;
+  padding: 0.34rem 0.56rem;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.ds-ai-book-voice-inline button[aria-pressed='true'] {
+  background: var(--green, #174538);
+  color: #fffef9;
+}
+
+/* Toast notification for automatic Classic fallback */
+.ds-ai-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 84px;
+  transform: translateX(-50%);
+  z-index: 1200;
+  background: #181d36;
+  color: #fffaf2;
+  border: 1px solid #4d4969;
+  border-radius: 10px;
+  padding: 0.55rem 0.9rem;
+  font: 600 0.84rem/1.35 var(--ds-body, system-ui, sans-serif);
+  box-shadow: 0 10px 28px rgba(10, 14, 28, 0.35);
+  max-width: min(92vw, 420px);
+  text-align: center;
+}
+
+/* Floating "Ask the Instructor" button */
+.ds-ai-fab {
+  position: fixed;
+  right: 18px;
+  bottom: 18px;
+  z-index: 1100;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.68rem 1rem;
+  border-radius: 12px;
+  border: 1px solid #2b6355;
+  background: #174538;
+  color: #fffef9;
+  font: 700 0.88rem/1.2 var(--ds-body, system-ui, sans-serif);
+  box-shadow: 0 10px 26px rgba(18, 22, 42, 0.24);
+  cursor: pointer;
+  transition: transform 0.14s ease, background 0.14s ease, box-shadow 0.14s ease;
+}
+
+.ds-ai-fab:hover {
+  background: #1e5747;
+  transform: translateY(-1px);
+  box-shadow: 0 12px 30px rgba(18, 22, 42, 0.3);
+}
+
+.ds-ai-fab svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+
+body.cockpit-mode .ds-ai-fab {
+  background: var(--ds-gold, #ffca83);
+  color: #1c172b;
+  border-color: #f6b968;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.48);
+}
+
+body.cockpit-mode .ds-ai-fab:hover {
+  background: #ffd8a5;
+}
+
+/* Floating "Ask the Instructor" Panel */
+.ds-ai-panel {
+  position: fixed;
+  right: 18px;
+  bottom: 72px;
+  z-index: 1150;
+  width: min(390px, calc(100vw - 24px));
+  max-height: min(540px, calc(100vh - 104px));
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface, #fffef9);
+  color: var(--ink, #172923);
+  border: 1px solid var(--line, #dadfd3);
+  box-shadow: 0 18px 46px rgba(18, 22, 42, 0.24);
+  font-family: var(--ds-body, 'Aptos', 'Segoe UI', system-ui, sans-serif);
+}
+
+body.cockpit-mode .ds-ai-panel {
+  background: #151b2b;
+  color: #eef1f7;
+  border-color: #343d58;
+  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.6);
+}
+
+.ds-ai-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.72rem 0.9rem;
+  background: #12162a;
+  color: #fffaf2;
+  border-bottom: 1px solid #30344d;
+}
+
+.ds-ai-panel-title-group {
+  min-width: 0;
+}
+
+.ds-ai-panel-title {
+  font-size: 0.94rem;
+  font-weight: 740;
+  line-height: 1.2;
+}
+
+.ds-ai-panel-context {
+  font-size: 0.75rem;
+  color: #c7c6dc;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin-top: 2px;
+}
+
+.ds-ai-panel-head-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+  flex: none;
+}
+
+.ds-ai-icon-btn {
+  border: 1px solid #4a4c68;
+  background: #232742;
+  color: #f3f1fa;
+  border-radius: 7px;
+  min-width: 30px;
+  height: 30px;
+  padding: 0 0.45rem;
+  font-size: 0.78rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ds-ai-icon-btn:hover {
+  border-color: var(--ds-gold, #ffca83);
+  color: var(--ds-gold, #ffca83);
+}
+
+.ds-ai-messages {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.85rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  background: var(--paper, #f7f6f0);
+}
+
+body.cockpit-mode .ds-ai-messages {
+  background: #101522;
+}
+
+.ds-ai-msg {
+  max-width: 92%;
+  padding: 0.62rem 0.78rem;
+  border-radius: 11px;
+  font-size: 0.88rem;
+  line-height: 1.46;
+}
+
+.ds-ai-msg--user {
+  align-self: flex-end;
+  background: #174538;
+  color: #fffef9;
+  border-bottom-right-radius: 3px;
+}
+
+body.cockpit-mode .ds-ai-msg--user {
+  background: #2b4c5e;
+  color: #f4f7fb;
+}
+
+.ds-ai-msg--bot {
+  align-self: flex-start;
+  background: #fffef9;
+  color: #172923;
+  border: 1px solid #dadfd3;
+  border-bottom-left-radius: 3px;
+}
+
+body.cockpit-mode .ds-ai-msg--bot {
+  background: #1c2438;
+  color: #eef2f9;
+  border-color: #343f5d;
+}
+
+.ds-ai-msg--error {
+  align-self: stretch;
+  max-width: 100%;
+  background: #f8e8df;
+  color: #772d1d;
+  border: 1px solid #e1b8a7;
+  font-size: 0.83rem;
+}
+
+body.cockpit-mode .ds-ai-msg--error {
+  background: #3a1f1b;
+  color: #ffd5cc;
+  border-color: #6b352c;
+}
+
+.ds-ai-msg-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.45rem;
+  margin-top: 0.5rem;
+  padding-top: 0.45rem;
+  border-top: 1px solid rgba(120, 130, 145, 0.22);
+  font-size: 0.78rem;
+}
+
+.ds-ai-msg-meta a {
+  color: #174538;
+  font-weight: 650;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+body.cockpit-mode .ds-ai-msg-meta a {
+  color: var(--ds-gold, #ffca83);
+}
+
+.ds-ai-hear-btn {
+  border: 1px solid rgba(120, 130, 145, 0.35);
+  background: transparent;
+  color: inherit;
+  border-radius: 6px;
+  padding: 0.2rem 0.5rem;
+  font-size: 0.76rem;
+  font-weight: 650;
+  cursor: pointer;
+}
+
+.ds-ai-hear-btn:hover {
+  border-color: currentColor;
+}
+
+.ds-ai-unsure-note {
+  display: inline-block;
+  font-size: 0.75rem;
+  font-weight: 650;
+  color: #8f4912;
+  margin-bottom: 0.35rem;
+}
+
+body.cockpit-mode .ds-ai-unsure-note {
+  color: var(--ds-gold, #ffca83);
+}
+
+.ds-ai-starters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  padding: 0.5rem 0.85rem 0.2rem;
+  background: var(--paper, #f7f6f0);
+}
+
+body.cockpit-mode .ds-ai-starters {
+  background: #101522;
+}
+
+.ds-ai-starter-btn {
+  border: 1px solid #c9d2c5;
+  background: #fffef9;
+  color: #1c3a32;
+  border-radius: 8px;
+  padding: 0.34rem 0.56rem;
+  font-size: 0.77rem;
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+}
+
+.ds-ai-starter-btn:hover {
+  background: #e2ede1;
+}
+
+body.cockpit-mode .ds-ai-starter-btn {
+  background: #1b2337;
+  color: #dbe4f3;
+  border-color: #36415f;
+}
+
+body.cockpit-mode .ds-ai-starter-btn:hover {
+  background: #26314c;
+}
+
+.ds-ai-composer {
+  display: flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.65rem 0.75rem;
+  border-top: 1px solid var(--line, #dadfd3);
+  background: var(--surface, #fffef9);
+}
+
+body.cockpit-mode .ds-ai-composer {
+  background: #151b2b;
+  border-top-color: #343d58;
+}
+
+.ds-ai-composer input[type='text'] {
+  flex: 1;
+  min-width: 0;
+  min-height: 38px;
+  padding: 0.42rem 0.65rem;
+  border-radius: 9px;
+  border: 1px solid #c8cfc2;
+  background: #ffffff;
+  color: #172923;
+  font: 500 0.88rem/1.3 var(--ds-body, system-ui, sans-serif);
+}
+
+body.cockpit-mode .ds-ai-composer input[type='text'] {
+  background: #0f1421;
+  color: #f3f6fb;
+  border-color: #3b4666;
+}
+
+.ds-ai-mic-btn {
+  flex: none;
+  min-height: 38px;
+  padding: 0.4rem 0.64rem;
+  border-radius: 9px;
+  border: 1px solid #b7c3b5;
+  background: #edf3ec;
+  color: #174538;
+  font: 700 0.8rem/1 var(--ds-body, system-ui, sans-serif);
+  cursor: pointer;
+  user-select: none;
+  touch-action: none;
+  white-space: nowrap;
+}
+
+.ds-ai-mic-btn.is-recording {
+  background: #a52e22;
+  border-color: #a52e22;
+  color: #fff;
+  box-shadow: 0 0 0 3px rgba(165, 46, 34, 0.28);
+}
+
+body.cockpit-mode .ds-ai-mic-btn {
+  background: #232c45;
+  color: #eef2fa;
+  border-color: #465378;
+}
+
+body.cockpit-mode .ds-ai-mic-btn.is-recording {
+  background: #b93829;
+  border-color: #e06253;
+  color: #fff;
+}
+
+.ds-ai-send-btn {
+  flex: none;
+  min-height: 38px;
+  padding: 0.4rem 0.72rem;
+  border-radius: 9px;
+  border: 1px solid #174538;
+  background: #174538;
+  color: #fffef9;
+  font: 700 0.82rem/1 var(--ds-body, system-ui, sans-serif);
+  cursor: pointer;
+}
+
+.ds-ai-send-btn:disabled,
+.ds-ai-mic-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+body.cockpit-mode .ds-ai-send-btn {
+  background: var(--ds-gold, #ffca83);
+  border-color: var(--ds-gold, #ffca83);
+  color: #1c172b;
+}
+
+.ds-ai-mic-hint {
+  padding: 0 0.8rem 0.55rem;
+  font-size: 0.74rem;
+  color: var(--sub, #51635a);
+  background: var(--surface, #fffef9);
+}
+
+body.cockpit-mode .ds-ai-mic-hint {
+  color: #9ba7c2;
+  background: #151b2b;
+}
+
+/* Feature 3: "Why? Explain it to me" in Visual Test */
+.ds-ai-why-wrap {
+  margin-top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.6rem;
+}
+
+.ds-ai-why-btn {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  min-height: 38px;
+  padding: 0.46rem 0.85rem;
+  border-radius: 9px;
+  border: 1px solid #2b6355;
+  background: #edf5ef;
+  color: #143c32;
+  font: 700 0.86rem/1.2 var(--ds-body, system-ui, sans-serif);
+  cursor: pointer;
+}
+
+.ds-ai-why-btn:hover {
+  background: #dfeee3;
+}
+
+body.cockpit-mode .ds-ai-why-btn {
+  background: #232b42;
+  color: var(--ds-gold, #ffca83);
+  border-color: #4f597b;
+}
+
+body.cockpit-mode .ds-ai-why-btn:hover {
+  background: #2c3652;
+  border-color: var(--ds-gold, #ffca83);
+}
+
+.ds-ai-why-card {
+  border-radius: 11px;
+  padding: 0.85rem 0.95rem;
+  background: #f6f8f4;
+  border: 1px solid #cbd7cc;
+  color: #172b2d;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+body.cockpit-mode .ds-ai-why-card {
+  background: #182034;
+  border-color: #394466;
+  color: #edf1f8;
+}
+
+.ds-ai-why-section strong {
+  display: block;
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #24564e;
+  margin-bottom: 0.18rem;
+}
+
+body.cockpit-mode .ds-ai-why-section strong {
+  color: var(--ds-gold, #ffca83);
+}
+
+.ds-ai-why-tip {
+  padding: 0.48rem 0.68rem;
+  border-radius: 8px;
+  background: #e5f0e7;
+  font-weight: 600;
+  font-size: 0.86rem;
+}
+
+body.cockpit-mode .ds-ai-why-tip {
+  background: #232d47;
+  color: #fff4df;
+}
+
+.ds-ai-why-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+  padding-top: 0.35rem;
+  border-top: 1px solid rgba(120, 130, 145, 0.24);
+  font-size: 0.8rem;
+}
+
+.ds-ai-why-footer a {
+  font-weight: 650;
+}
+
+body.cockpit-mode .ds-ai-why-footer a {
+  color: var(--ds-gold, #ffca83);
+}
+
+/* Feature 4: AI Study Coach Card (Results + Study Plan) */
+.ds-ai-coach-card {
+  margin-top: 1.15rem;
+  border-radius: 14px;
+  padding: 1.1rem 1.15rem;
+  background: #fffef9;
+  border: 1px solid #ccd6ca;
+  box-shadow: 0 8px 24px rgba(20, 34, 46, 0.07);
+  color: #172b2d;
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.ds-ai-coach-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+}
+
+.ds-ai-coach-kicker {
+  font-size: 0.72rem;
+  font-weight: 760;
+  letter-spacing: 0.11em;
+  text-transform: uppercase;
+  color: #514386;
+}
+
+.ds-ai-coach-head h3 {
+  font-size: 1.15rem;
+  margin-top: 0.15rem;
+  color: #182038;
+}
+
+.ds-ai-coach-pattern {
+  padding: 0.75rem 0.9rem;
+  border-radius: 10px;
+  background: #f5f1e6;
+  border-left: 4px solid #e9a969;
+  font-size: 0.93rem;
+  line-height: 1.48;
+}
+
+.ds-ai-coach-pattern strong {
+  display: block;
+  font-size: 0.76rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #7a4b19;
+  margin-bottom: 0.2rem;
+}
+
+.ds-ai-coach-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 0.7rem;
+}
+
+.ds-ai-coach-topic,
+.ds-ai-coach-day {
+  border: 1px solid #d8e0d6;
+  border-radius: 10px;
+  padding: 0.75rem 0.85rem;
+  background: #f9faf6;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.ds-ai-coach-topic-top {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.4rem;
+}
+
+.ds-ai-coach-topic strong,
+.ds-ai-coach-day strong {
+  font-size: 0.93rem;
+  color: #172b2d;
+}
+
+.ds-ai-coach-count {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: #8c2f1f;
+  white-space: nowrap;
+}
+
+.ds-ai-coach-topic p,
+.ds-ai-coach-day p {
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: #465a56;
+  margin: 0;
+}
+
+.ds-ai-coach-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+  margin-top: 0.25rem;
+}
+
+.ds-ai-coach-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.3rem 0.58rem;
+  border-radius: 7px;
+  border: 1px solid #c7d5c8;
+  background: #fffef9;
+  color: #174538;
+  font-size: 0.8rem;
+  font-weight: 680;
+  text-decoration: none;
+}
+
+.ds-ai-coach-links a:hover {
+  background: #e2ede1;
+}
+
+.ds-ai-coach-links a.ds-ai-retest-cta {
+  background: #174538;
+  border-color: #174538;
+  color: #fffef9;
+}
+
+.ds-ai-coach-links a.ds-ai-retest-cta:hover {
+  background: #1f5c4a;
+}
+
+.ds-ai-coach-subhead {
+  font-size: 0.82rem;
+  font-weight: 750;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4c6361;
+  margin-bottom: -0.35rem;
+}
+
+.ds-ai-coach-body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.ds-ai-coach-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.ds-ai-secondary-btn {
+  border: 1px solid #c5cfc3;
+  background: #fffef9;
+  color: #174538;
+  border-radius: 8px;
+  padding: 0.36rem 0.7rem;
+  font-size: 0.8rem;
+  font-weight: 660;
+  cursor: pointer;
+}
+
+.ds-ai-secondary-btn:hover {
+  background: #e8f1e7;
+}
+
+/* Feature 5: California DMV News button & grounded updates drawer */
+.ds-ai-news-trigger {
+  appearance: none;
+  min-height: 32px;
+  padding: 0.28rem 0.62rem;
+  border: 1px solid #595574;
+  border-radius: 8px;
+  background: #1f233b;
+  color: #f5f1e8;
+  font: 650 0.76rem/1.1 var(--ds-body, system-ui, sans-serif);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.15s ease, color 0.15s ease, background 0.15s ease;
+}
+
+.ds-ai-news-trigger:hover,
+.ds-ai-news-trigger[aria-expanded='true'] {
+  border-color: var(--ds-gold, #ffca83);
+  color: var(--ds-gold, #ffca83);
+}
+
+.ds-ai-news-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1180;
+  background: rgba(12, 16, 30, 0.56);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+}
+
+.ds-ai-news-backdrop[hidden] {
+  display: none;
+}
+
+.ds-ai-news-modal {
+  width: min(640px, 100%);
+  max-height: min(82vh, 720px);
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: var(--surface, #fffef9);
+  color: var(--ink, #172923);
+  border: 1px solid var(--line, #dadfd3);
+  box-shadow: 0 22px 56px rgba(10, 14, 28, 0.36);
+  font-family: var(--ds-body, 'Aptos', 'Segoe UI', system-ui, sans-serif);
+}
+
+body.cockpit-mode .ds-ai-news-modal {
+  background: #151b2b;
+  color: #eef1f7;
+  border-color: #343d58;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+}
+
+.ds-ai-news-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.45rem;
+  padding: 0.65rem 0.9rem;
+  background: var(--paper, #f7f6f0);
+  border-bottom: 1px solid var(--line, #dadfd3);
+}
+
+body.cockpit-mode .ds-ai-news-tabs {
+  background: #101522;
+  border-bottom-color: #2d3650;
+}
+
+.ds-ai-news-tab-group {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.ds-ai-news-tab {
+  border: 1px solid #c9d2c5;
+  background: #fffef9;
+  color: #1c3a32;
+  border-radius: 8px;
+  padding: 0.34rem 0.62rem;
+  font: 660 0.78rem/1.2 var(--ds-body, system-ui, sans-serif);
+  cursor: pointer;
+}
+
+.ds-ai-news-tab[aria-pressed='true'] {
+  background: #174538;
+  border-color: #174538;
+  color: #fffef9;
+}
+
+body.cockpit-mode .ds-ai-news-tab {
+  background: #1c2438;
+  color: #dce4f4;
+  border-color: #384463;
+}
+
+body.cockpit-mode .ds-ai-news-tab[aria-pressed='true'] {
+  background: var(--ds-gold, #ffca83);
+  border-color: var(--ds-gold, #ffca83);
+  color: #1c172b;
+}
+
+.ds-ai-news-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 0.95rem 1rem 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.ds-ai-news-summary {
+  padding: 0.72rem 0.88rem;
+  border-radius: 10px;
+  background: #f2f5ee;
+  border-left: 4px solid #174538;
+  font-size: 0.9rem;
+  line-height: 1.5;
+}
+
+body.cockpit-mode .ds-ai-news-summary {
+  background: #1b2337;
+  border-left-color: var(--ds-gold, #ffca83);
+  color: #eef2f9;
+}
+
+.ds-ai-news-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+}
+
+.ds-ai-news-item {
+  border: 1px solid #d8e0d6;
+  border-radius: 10px;
+  padding: 0.78rem 0.88rem;
+  background: #fafbf7;
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+}
+
+body.cockpit-mode .ds-ai-news-item {
+  background: #192134;
+  border-color: #323d5b;
+}
+
+.ds-ai-news-item-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ds-ai-news-item-head strong {
+  font-size: 0.93rem;
+  line-height: 1.35;
+}
+
+.ds-ai-news-date {
+  font-size: 0.74rem;
+  font-weight: 680;
+  color: #51635a;
+  white-space: nowrap;
+}
+
+body.cockpit-mode .ds-ai-news-date {
+  color: var(--ds-gold, #ffca83);
+}
+
+.ds-ai-news-item p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.48;
+  color: #3f534e;
+}
+
+body.cockpit-mode .ds-ai-news-item p {
+  color: #cfd8ea;
+}
+
+.ds-ai-news-sources {
+  border-top: 1px solid rgba(120, 130, 145, 0.25);
+  padding-top: 0.7rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+}
+
+.ds-ai-news-sources-label {
+  font-size: 0.74rem;
+  font-weight: 740;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #51635a;
+}
+
+body.cockpit-mode .ds-ai-news-sources-label {
+  color: #9fb0cf;
+}
+
+.ds-ai-news-source-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.45rem;
+}
+
+.ds-ai-news-source-links a {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.28rem 0.56rem;
+  border-radius: 7px;
+  border: 1px solid #c7d5c8;
+  background: #fffef9;
+  color: #174538;
+  font-size: 0.78rem;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.ds-ai-news-source-links a:hover {
+  background: #e2ede1;
+}
+
+body.cockpit-mode .ds-ai-news-source-links a {
+  background: #1e273e;
+  border-color: #3e4b6e;
+  color: var(--ds-gold, #ffca83);
+}
+
+body.cockpit-mode .ds-ai-news-source-links a:hover {
+  background: #283452;
+}
+
+.ds-ai-news-status {
+  padding: 0.85rem;
+  border-radius: 10px;
+  background: #f5f2e9;
+  border: 1px solid #dfd3bd;
+  font-size: 0.88rem;
+  line-height: 1.5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+}
+
+body.cockpit-mode .ds-ai-news-status {
+  background: #231e24;
+  border-color: #5d473d;
+  color: #f3e6d7;
+}
+
+.ds-ai-news-meta-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.77rem;
+  color: #51635a;
+}
+
+body.cockpit-mode .ds-ai-news-meta-bar {
+  color: #9ba8c2;
+}
+
+@media (max-width: 720px) {
+  .ds-ai-header-controls {
+    gap: 0.3rem;
+  }
+  .ds-ai-voice-switch button,
+  .ds-ai-news-trigger {
+    padding: 0.3rem 0.42rem;
+    font-size: 0.72rem;
+  }
+  .ds-ai-lang-select {
+    font-size: 0.72rem;
+    padding: 0.2rem 0.3rem;
+  }
+  .ds-ai-fab {
+    right: 12px;
+    bottom: 12px;
+    padding: 0.58rem 0.84rem;
+    font-size: 0.82rem;
+  }
+  .ds-ai-panel {
+    right: 12px;
+    bottom: 62px;
+  }
+}

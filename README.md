@@ -1,11 +1,12 @@
-<div align="center">
+# 🚗 Driver's Seat
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+California permit test practice app.
 
-  <h1>Built with AI Studio</h2>
+- `index.html`: study book (chapters, animations, offline video recaps, text quiz)
+- `test.html`: visual driving test (24 animated driver's-seat scenes, practice and exam modes)
+- `assets/`: images, chapter videos (WebM) and narration clips (Ogg Opus)
 
-  <p>The fastest path from prompt to production with Gemini.</p>
+Flow: **Test → Study → Retest**. Progress is saved in the browser (localStorage).
 
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+Plain HTML, CSS and JavaScript. No build step and no API key in the code.
+Driving rules and answers follow the California Driver's Handbook (links in the app).

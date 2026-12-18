@@ -1,0 +1,6 @@
+{
+  "name": "🚗 Driver's Seat",
+  "description": "California permit test practice: a visual driving test with animated road scenes plus an interactive study book. Test → Study → Retest.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
