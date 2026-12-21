@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import {buildSync} from 'esbuild';
 import {defineConfig} from 'vite';
 
 const STATIC_FILES = ['index.html', 'test.html', 'ai-layer.js', 'ai-layer.css'];
@@ -37,6 +38,19 @@ export default defineConfig(() => {
             if (fs.existsSync(srcPath)) {
               fs.copyFileSync(srcPath, path.resolve(distDir, fileName));
             }
+          }
+
+          // Bundle the standalone Three.js 3D Scenario Explorer ESM module into dist/three-explorer.js
+          const threeEntry = path.resolve(rootDir, 'src/three-explorer.ts');
+          if (fs.existsSync(threeEntry)) {
+            buildSync({
+              entryPoints: [threeEntry],
+              bundle: true,
+              format: 'esm',
+              target: 'es2022',
+              minify: true,
+              outfile: path.resolve(distDir, 'three-explorer.js'),
+            });
           }
         },
       },

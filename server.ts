@@ -25,10 +25,56 @@ const audioAi = new GoogleGenAI({
   httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
 });
 
+// Dedicated v1beta client for Gemini Decisions API (gemini-decision-2)
+const decisionsAi = new GoogleGenAI({
+  apiKey: process.env.GEMINI_API_KEY,
+  apiVersion: 'v1beta',
+  httpOptions: {headers: {'User-Agent': 'aistudio-build'}},
+});
+
 const TEXT_MODEL = 'gemini-3.5-flash-lite';
 const FALLBACK_TEXT_MODEL = 'gemini-4-hydrogen';
 const TTS_MODEL = 'gemini-3.8-flash-lite-tts';
 const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe';
+const DECISION_MODEL = 'gemini-decision-2';
+
+type ChatRole = 'fast' | 'general' | 'deep' | 'interactive';
+const CHAT_ROLE_CONFIG: Record<
+  ChatRole,
+  {model: string; label: string; styleInstruction: string}
+> = {
+  fast: {
+    model: 'gemini-3.5-flash-lite',
+    label: 'Quick Tutor · Fast',
+    styleInstruction:
+      'Keep your answer super crisp and direct: 2 short sentences max focusing on the exact California DMV rule or number.',
+  },
+  general: {
+    model: 'gemini-helium',
+    label: 'Driving Coach · General',
+    styleInstruction:
+      'Answer as a warm, reassuring California driving instructor in 2 to 4 short sentences in plain everyday language.',
+  },
+  deep: {
+    model: 'gemini-4-carbon',
+    label: 'CA Law Expert · Deep',
+    styleInstruction:
+      'Give a thorough, precise California Vehicle Code & Driver Handbook explanation in 3 to 5 concise sentences, calling out edge cases, right-of-way exceptions, and safety numbers.',
+  },
+  interactive: {
+    model: 'gemini-4-neon',
+    label: 'Scenario Drill · Interactive',
+    styleInstruction:
+      'Answer concisely in 2 to 3 short sentences, then end with 1 short real-world California road check question so the student can test their instinct in the next reply.',
+  },
+};
+
+function normalizeChatRole(value: unknown): ChatRole {
+  if (value === 'fast' || value === 'general' || value === 'deep' || value === 'interactive') {
+    return value;
+  }
+  return 'general';
+}
 
 const ALLOWED_LANGS = new Set(['en', 'vi', 'zh']);
 type LangCode = 'en' | 'vi' | 'zh';
@@ -110,49 +156,56 @@ async function withRetry<T>(fn: () => Promise<T>, retries = 1): Promise<T> {
 async function createTextInteraction(params: {
   input: string;
   system_instruction: string;
+  model?: string;
   response_format: {
     type: 'text';
     mime_type: 'application/json';
     schema: Record<string, unknown>;
   };
 }) {
-  // Try fast free-tier gemini-3.5-flash-lite first, then fall back to free-tier gemini-4-hydrogen on 503/timeout
-  try {
-    return await ai.interactions.create(
-      {
-        model: TEXT_MODEL,
-        input: params.input,
-        system_instruction: params.system_instruction,
-        response_format: params.response_format,
-        store: false,
-      },
-      {signal: AbortSignal.timeout(25000), maxRetries: 1},
-    );
-  } catch (primaryErr) {
-    const status = getErrorStatus(primaryErr);
-    const msg = primaryErr instanceof Error ? primaryErr.message : String(primaryErr);
-    const shouldFallback =
-      status === 503 ||
-      status === 429 ||
-      status === 500 ||
-      status === 504 ||
-      msg.includes('timed out') ||
-      msg.includes('aborted') ||
-      msg.includes('high demand');
-    if (!shouldFallback) throw primaryErr;
+  const primaryModel = params.model || TEXT_MODEL;
+  const fallbackQueue = [TEXT_MODEL, FALLBACK_TEXT_MODEL].filter((m, idx, arr) => m !== primaryModel && arr.indexOf(m) === idx);
 
-    return await ai.interactions.create(
-      {
-        model: FALLBACK_TEXT_MODEL,
-        input: params.input,
-        system_instruction: params.system_instruction,
-        generation_config: {thinking_level: 'low'},
-        response_format: params.response_format,
-        store: false,
-      },
-      {signal: AbortSignal.timeout(25000), maxRetries: 0},
-    );
+  const attemptModels = [primaryModel, ...fallbackQueue];
+  let lastErr: unknown = null;
+
+  for (let i = 0; i < attemptModels.length; i++) {
+    const modelName = attemptModels[i];
+    const isLast = i === attemptModels.length - 1;
+    try {
+      const interaction = await ai.interactions.create(
+        {
+          model: modelName,
+          input: params.input,
+          system_instruction: params.system_instruction,
+          ...(modelName === FALLBACK_TEXT_MODEL ? {generation_config: {thinking_level: 'low'}} : {}),
+          response_format: params.response_format,
+          store: false,
+        },
+        {signal: AbortSignal.timeout(25000), maxRetries: i === 0 ? 1 : 0},
+      );
+      return Object.assign(interaction, {_modelUsed: modelName});
+    } catch (err) {
+      lastErr = err;
+      if (isLast) throw err;
+      const status = getErrorStatus(err);
+      const msg = err instanceof Error ? err.message : String(err);
+      const canFallback =
+        status === 404 ||
+        status === 400 ||
+        status === 503 ||
+        status === 429 ||
+        status === 500 ||
+        status === 504 ||
+        msg.includes('timed out') ||
+        msg.includes('aborted') ||
+        msg.includes('high demand') ||
+        msg.includes('not found') ||
+        msg.includes('unsupported');
+      if (!canFallback) throw err;
+    }
   }
+  throw lastErr;
 }
 
 function formatApiError(err: unknown): {status: number; message: string} {
@@ -265,29 +318,19 @@ function sanitizeWavBuffer(raw: Buffer): Buffer | null {
   return out;
 }
 
-function isSafeHttpUrl(url: unknown): url is string {
-  if (typeof url !== 'string') return false;
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
-  } catch {
-    return false;
-  }
-}
-
 type DmvNewsCacheEntry = {
   fetchedAt: string;
   expiresAt: number;
   topic: string;
   lang: LangCode;
   summary: string;
-  items: Array<{headline: string; details: string; date?: string}>;
+  items: Array<{headline: string; details: string; date?: string; url?: string}>;
   sources: Array<{title: string; url: string}>;
   model: string;
 };
 
 const dmvNewsCache = new Map<string, DmvNewsCacheEntry>();
-const DMV_NEWS_TTL_MS = 10 * 60 * 1000;
+const DMV_NEWS_TTL_MS = 15 * 60 * 1000;
 
 const DEFAULT_DMV_REF = {
   title: 'California Driver’s Handbook',
@@ -308,6 +351,13 @@ function createApiRouter(): express.Router {
         textFallback: FALLBACK_TEXT_MODEL,
         tts: TTS_MODEL,
         transcribe: TRANSCRIBE_MODEL,
+        decision: DECISION_MODEL,
+        chatRoles: {
+          fast: CHAT_ROLE_CONFIG.fast.model,
+          general: CHAT_ROLE_CONFIG.general.model,
+          deep: CHAT_ROLE_CONFIG.deep.model,
+          interactive: CHAT_ROLE_CONFIG.interactive.model,
+        },
       },
     });
   });
@@ -433,7 +483,7 @@ function createApiRouter(): express.Router {
     }
   });
 
-  // 2b. Ask the Instructor (gemini-4-hydrogen, free tier)
+  // 2b. Ask the Instructor (multi-turn Gemini chatbot with selectable role & model routing)
   router.post('/ask', async (req: Request, res: Response) => {
     try {
       if (!process.env.GEMINI_API_KEY) {
@@ -444,6 +494,8 @@ function createApiRouter(): express.Router {
         return res.status(400).json({error: 'Please enter a question.'});
       }
       const lang = normalizeLang(req.body?.lang);
+      const chatRole = normalizeChatRole(req.body?.role);
+      const roleCfg = CHAT_ROLE_CONFIG[chatRole];
       const ctx = req.body?.context && typeof req.body.context === 'object' ? req.body.context : {};
 
       const page = safeString(ctx.page, 30);
@@ -466,7 +518,7 @@ function createApiRouter(): express.Router {
       const rawHistory: Array<{role: string; text: string}> = Array.isArray(req.body?.history)
         ? (req.body.history as unknown[])
             .filter((m: unknown): m is {role?: unknown; text?: unknown} => Boolean(m && typeof m === 'object'))
-            .slice(-6)
+            .slice(-12)
             .map((m: {role?: unknown; text?: unknown}) => ({
               role: m.role === 'instructor' ? 'Instructor' : 'Student',
               text: safeString(m.text, 500),
@@ -481,7 +533,8 @@ function createApiRouter(): express.Router {
 
       const systemInstruction = [
         'You are a calm, supportive California DMV permit driving instructor inside the "Driver\'s Seat" study app.',
-        'Keep every answer to 2 to 4 short sentences.',
+        `Active persona: ${roleCfg.label}.`,
+        roleCfg.styleInstruction,
         'Base your answer ONLY on the official California Driver\'s Handbook and the app context provided below.',
         'NEVER make up driving laws, fines, distances, speed limits, or exceptions.',
         'If you are not sure, or if the question goes beyond the California Driver\'s Handbook / provided context, clearly say you are not sure and point the student to the matching California DMV Handbook section from the provided list.',
@@ -501,6 +554,7 @@ function createApiRouter(): express.Router {
         .join('\n\n');
 
       const interaction = await createTextInteraction({
+        model: roleCfg.model,
         input: prompt,
         system_instruction: systemInstruction,
         response_format: {
@@ -511,7 +565,7 @@ function createApiRouter(): express.Router {
             properties: {
               answer: {
                 type: 'string',
-                description: '2 to 4 short sentences answering the student directly.',
+                description: 'Direct, clear answer matching the active instructor persona.',
               },
               unsure: {
                 type: 'boolean',
@@ -542,9 +596,11 @@ function createApiRouter(): express.Router {
       const ref = validRefs[idx];
 
       return res.json({
-        answer: safeString(parsed.answer, 1200) || 'I am not completely sure about that detail. Please check the California Driver’s Handbook section below.',
+        answer: safeString(parsed.answer, 1400) || 'I am not completely sure about that detail. Please check the California Driver’s Handbook section below.',
         unsure: Boolean(parsed.unsure),
         dmvRef: ref,
+        role: chatRole,
+        modelUsed: interaction._modelUsed || roleCfg.model,
       });
     } catch (err) {
       const {status, message} = formatApiError(err);
@@ -828,19 +884,142 @@ function createApiRouter(): express.Router {
     }
   });
 
-  // 5. California DMV News Updates via Google Search Grounding
+  // Helper: decode basic HTML entities and strip markup from official DMV feed fields
+  function cleanDmvHtmlText(raw: unknown, maxLen: number): string {
+    if (typeof raw !== 'string') return '';
+    const stripped = raw
+      .replace(/<[^>]*>/g, ' ')
+      .replace(/&#8217;|&rsquo;/gi, '’')
+      .replace(/&#8216;|&lsquo;/gi, '‘')
+      .replace(/&#8220;|&ldquo;/gi, '“')
+      .replace(/&#8221;|&rdquo;/gi, '”')
+      .replace(/&#8211;|&ndash;/gi, '–')
+      .replace(/&#8212;|&mdash;/gi, '—')
+      .replace(/&#038;|&amp;/gi, '&')
+      .replace(/&nbsp;/gi, ' ')
+      .replace(/&#(\d+);/g, (_m, code) => {
+        const n = Number(code);
+        return Number.isFinite(n) && n >= 32 && n <= 126 ? String.fromCharCode(n) : ' ';
+      })
+      .replace(/\s+/g, ' ')
+      .trim();
+    return stripped.slice(0, maxLen);
+  }
+
+  type RawDmvRelease = {
+    title: string;
+    date: string;
+    url: string;
+    excerpt: string;
+  };
+
+  async function fetchDmvFeedEndpoint(query: string): Promise<RawDmvRelease[]> {
+    // Hardcoded official California DMV WordPress REST endpoint (strict host allowlist, no user-controlled URL)
+    const endpoint = `https://www.dmv.ca.gov/portal/wp-json/wp/v2/pages?parent=1542&orderby=date&order=desc&_fields=date,link,title,excerpt&${query}`;
+    const resp = await fetch(endpoint, {
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'DriversSeatCAStudyApp/1.0 (+https://www.dmv.ca.gov)',
+      },
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!resp.ok) {
+      throw new Error(`DMV feed HTTP ${resp.status}`);
+    }
+    const text = await resp.text();
+    if (text.length > 500_000) {
+      throw new Error('DMV feed payload too large');
+    }
+    const parsed = JSON.parse(text) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    const results: RawDmvRelease[] = [];
+    for (const row of parsed) {
+      if (!row || typeof row !== 'object') continue;
+      const rec = row as {
+        date?: unknown;
+        link?: unknown;
+        title?: {rendered?: unknown};
+        excerpt?: {rendered?: unknown};
+      };
+      if (!isAllowedDmvUrl(rec.link)) continue;
+      const title = cleanDmvHtmlText(rec.title?.rendered, 180);
+      if (!title) continue;
+      const rawDate = typeof rec.date === 'string' ? rec.date.slice(0, 10) : '';
+      const excerpt = cleanDmvHtmlText(rec.excerpt?.rendered, 420);
+      results.push({title, date: rawDate, url: rec.link, excerpt});
+    }
+    return results;
+  }
+
+  function formatDmvDate(isoDate: string): string {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(isoDate)) return 'Recent';
+    const d = new Date(`${isoDate}T12:00:00Z`);
+    if (Number.isNaN(d.getTime())) return isoDate;
+    return d.toLocaleDateString('en-US', {month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC'});
+  }
+
+  function isOfficeClosureNotice(title: string): boolean {
+    return /\b(office to close|office reopens|office reopening|temporarily closed|reopening postponed)\b/i.test(title);
+  }
+
+  async function fetchOfficialDmvReleases(topic: 'all' | 'laws' | 'permits'): Promise<RawDmvRelease[]> {
+    const queries =
+      topic === 'laws'
+        ? ['per_page=15&search=law', 'per_page=15&search=regulations', 'per_page=20']
+        : topic === 'permits'
+          ? ['per_page=15&search=license', 'per_page=15&search=teen', 'per_page=20']
+          : ['per_page=25'];
+
+    const settled = await Promise.allSettled(queries.map((q) => fetchDmvFeedEndpoint(q)));
+    const byUrl = new Map<string, RawDmvRelease>();
+    for (const res of settled) {
+      if (res.status === 'fulfilled') {
+        for (const item of res.value) {
+          if (!byUrl.has(item.url)) {
+            byUrl.set(item.url, item);
+          }
+        }
+      }
+    }
+
+    const allItems = Array.from(byUrl.values()).sort((a, b) => b.date.localeCompare(a.date));
+    if (!allItems.length) {
+      throw new Error('Official California DMV Newsroom feed returned no items.');
+    }
+
+    // Prioritize statewide law, permit, safety, and digital service announcements over routine single-office closures
+    const nonClosures = allItems.filter((item) => !isOfficeClosureNotice(item.title));
+    const closures = allItems.filter((item) => isOfficeClosureNotice(item.title));
+    const prioritized = [...nonClosures, ...closures.slice(0, 2)];
+
+    if (topic === 'laws') {
+      const lawMatches = prioritized.filter((item) =>
+        /\b(law|laws|regulation|regulations|safety|autonomous|enforcement|vehicle|scam|traffic|speed|act)\b/i.test(
+          `${item.title} ${item.excerpt}`,
+        ),
+      );
+      return (lawMatches.length >= 3 ? lawMatches : prioritized).slice(0, 8);
+    }
+
+    if (topic === 'permits') {
+      const permitMatches = prioritized.filter((item) =>
+        /\b(permit|license|teen|driver|real id|digital|name|online|test|safer|renew)\b/i.test(
+          `${item.title} ${item.excerpt}`,
+        ),
+      );
+      return (permitMatches.length >= 3 ? permitMatches : prioritized).slice(0, 8);
+    }
+
+    return prioritized.slice(0, 8);
+  }
+
+  // 5. California DMV News Updates via Official CA DMV Newsroom Feed + Free-Tier Gemini Summary
   router.post('/dmv-news', async (req: Request, res: Response) => {
     try {
-      if (!process.env.GEMINI_API_KEY) {
-        return res.status(503).json({
-          error: 'Gemini AI is not configured on this server.',
-          officialNewsUrl: OFFICIAL_DMV_NEWS_URL,
-        });
-      }
-
       const lang = normalizeLang(req.body?.lang);
       const rawTopic = typeof req.body?.topic === 'string' ? req.body.topic.trim() : 'all';
-      const topic = rawTopic === 'laws' || rawTopic === 'permits' ? rawTopic : 'all';
+      const topic: 'all' | 'laws' | 'permits' =
+        rawTopic === 'laws' || rawTopic === 'permits' ? rawTopic : 'all';
       const forceRefresh = Boolean(req.body?.refresh);
       const cacheKey = `${topic}|${lang}`;
 
@@ -853,146 +1032,118 @@ function createApiRouter(): express.Router {
         });
       }
 
-      const todayIso = new Date().toISOString().slice(0, 10);
-      const topicFocus =
-        topic === 'laws'
-          ? 'recent California traffic laws, Vehicle Code updates, speed/camera/parking/safety rules taking effect recently or soon'
-          : topic === 'permits'
-            ? 'recent California DMV instruction permit, knowledge test, driver license renewal, teen driver, and REAL ID updates'
-            : 'the most recent official California DMV news announcements, new California traffic laws, and permit or driver license updates';
+      // Step 1: Fetch real official California DMV news releases directly from www.dmv.ca.gov (free, no search quota)
+      const releases = await fetchOfficialDmvReleases(topic);
+      const sources = releases.slice(0, 6).map((r) => ({title: r.title, url: r.url}));
 
-      const systemInstruction = [
-        'You are a careful California DMV study assistant summarizing real, current California DMV news and traffic law updates using Google Search.',
-        'ONLY report real, verifiable updates found in search results. Never invent dates, bill numbers, or rules.',
-        'Format your answer cleanly in plain text using this exact structure:',
-        'SUMMARY: One concise 1–2 sentence overview.',
-        'Then list 3 to 5 updates, each on separate lines starting with:',
-        'ITEM: <Short clear headline> | <Month Year or Recent> | <1–2 short sentences explaining what changed for California drivers or permit applicants.>',
-        'Do not use markdown bold asterisks or code fences.',
-        langPromptRule(lang),
-      ].join(' ');
+      // Fallback summary directly from official feed if Gemini key is absent or temporarily busy
+      const buildDirectFeedFallback = () => ({
+        summary: 'Latest official announcements fetched directly from the California DMV Newsroom.',
+        items: releases.slice(0, 5).map((r) => ({
+          headline: r.title,
+          date: formatDmvDate(r.date),
+          details: r.excerpt || 'Open the official California DMV press release below for full details.',
+          url: r.url,
+        })),
+        model: 'dmv-official-feed',
+      });
 
-      const prompt = `Today is ${todayIso}. Search the web (prioritizing dmv.ca.gov and official California announcements) for ${topicFocus}. Provide 3 to 5 clear, up-to-date items helpful for someone preparing for a California driver permit or license.`;
-
-      const modelsToTry = [TEXT_MODEL, FALLBACK_TEXT_MODEL];
-      let interaction: Awaited<ReturnType<typeof ai.interactions.create>> | null = null;
-      let usedModel = TEXT_MODEL;
-      let lastErr: unknown = null;
-
-      for (const model of modelsToTry) {
-        try {
-          usedModel = model;
-          interaction = await ai.interactions.create(
-            {
-              model,
-              input: prompt,
-              system_instruction: systemInstruction,
-              tools: [{type: 'google_search'}],
-              ...(model === FALLBACK_TEXT_MODEL ? {generation_config: {thinking_level: 'low'}} : {}),
-              store: false,
-            },
-            {signal: AbortSignal.timeout(25000), maxRetries: 0},
-          );
-          break;
-        } catch (err) {
-          lastErr = err;
-          const status = getErrorStatus(err);
-          // Only fall back to secondary model on transient/quota errors
-          if (status !== 429 && status !== 503 && status !== 500 && status !== 504) {
-            throw err;
-          }
-        }
-      }
-
-      if (!interaction) {
-        const status = getErrorStatus(lastErr);
-        const rawMsg = lastErr instanceof Error ? lastErr.message : String(lastErr);
-        if (status === 429 || rawMsg.includes('RESOURCE_EXHAUSTED') || rawMsg.includes('exceeded your current quota')) {
-          return res.status(429).json({
-            error:
-              'Google Search grounding is currently out of quota on this free-tier API key. To fetch live Google Search results, switch to a billing-enabled key in Settings > Secrets, or open the official California DMV Newsroom link below.',
-            quotaExceeded: true,
-            officialNewsUrl: OFFICIAL_DMV_NEWS_URL,
-          });
-        }
-        throw lastErr;
-      }
-
-      // Extract grounded web citation URLs from model_output annotations and google_search_result steps
-      const sourcesByUrl = new Map<string, {title: string; url: string}>();
-      for (const step of interaction.steps ?? []) {
-        if (step.type === 'model_output') {
-          for (const block of step.content ?? []) {
-            if (block.type === 'text') {
-              for (const ann of block.annotations ?? []) {
-                if (ann.type === 'url_citation' && isSafeHttpUrl(ann.url) && !sourcesByUrl.has(ann.url)) {
-                  const host = new URL(ann.url).hostname.replace(/^www\./, '');
-                  sourcesByUrl.set(ann.url, {
-                    title: safeString(ann.title, 120) || host,
-                    url: ann.url,
-                  });
-                }
-              }
-            }
-          }
-        } else if (step.type === 'google_search_result' && Array.isArray(step.result)) {
-          for (const entry of step.result) {
-            if (entry && typeof entry === 'object' && 'url' in entry && isSafeHttpUrl(entry.url) && !sourcesByUrl.has(entry.url)) {
-              const titleVal = 'title' in entry ? safeString(entry.title, 120) : '';
-              const host = new URL(entry.url).hostname.replace(/^www\./, '');
-              sourcesByUrl.set(entry.url, {
-                title: titleVal || host,
-                url: entry.url,
-              });
-            }
-          }
-        }
-      }
-
-      const rawText = (interaction.output_text ?? '').trim();
       let summary = '';
-      const items: Array<{headline: string; details: string; date?: string}> = [];
+      let items: Array<{headline: string; details: string; date?: string; url?: string}> = [];
+      let usedModel = TEXT_MODEL;
 
-      for (const rawLine of rawText.split(/\r?\n/)) {
-        const line = rawLine.trim();
-        if (!line) continue;
-        if (/^SUMMARY:/i.test(line)) {
-          summary = safeString(line.replace(/^SUMMARY:\s*/i, ''), 420);
-        } else if (/^ITEM:/i.test(line)) {
-          const body = line.replace(/^ITEM:\s*/i, '');
-          const parts = body.split('|').map((p) => p.trim());
-          if (parts.length >= 3) {
-            items.push({
-              headline: safeString(parts[0], 160),
-              date: safeString(parts[1], 60),
-              details: safeString(parts.slice(2).join(' — '), 460),
-            });
-          } else if (parts.length === 2) {
-            items.push({
-              headline: safeString(parts[0], 160),
-              details: safeString(parts[1], 460),
-            });
-          } else if (parts[0]) {
-            items.push({
-              headline: safeString(parts[0], 160),
-              details: '',
-            });
-          }
+      if (process.env.GEMINI_API_KEY) {
+        try {
+          const feedListText = releases
+            .slice(0, 6)
+            .map(
+              (r, idx) =>
+                `[${idx}] (${formatDmvDate(r.date)}) ${r.title}\nExcerpt: ${r.excerpt || 'Official California DMV news release.'}`,
+            )
+            .join('\n\n');
+
+          const systemInstruction = [
+            'You are a helpful California DMV permit study assistant summarizing official press releases fetched directly from dmv.ca.gov.',
+            'ONLY use facts stated in the provided official DMV releases. Never invent laws, fines, dates, or statistics.',
+            'Pick the 4 to 5 most useful updates for California drivers and permit learners.',
+            'Keep each item concise (1 to 2 short plain sentences) and map sourceIndex to the exact [index] of the source release.',
+            langPromptRule(lang),
+          ].join(' ');
+
+          const interaction = await createTextInteraction({
+            input: `Topic filter: ${topic}\n\nOfficial California DMV Newsroom releases:\n${feedListText}`,
+            system_instruction: systemInstruction,
+            response_format: {
+              type: 'text',
+              mime_type: 'application/json',
+              schema: {
+                type: 'object',
+                properties: {
+                  summary: {
+                    type: 'string',
+                    description: '1 to 2 concise sentences giving an overview of these official California DMV updates.',
+                  },
+                  items: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        headline: {type: 'string'},
+                        date: {type: 'string'},
+                        details: {type: 'string'},
+                        sourceIndex: {type: 'integer'},
+                      },
+                      required: ['headline', 'date', 'details', 'sourceIndex'],
+                    },
+                  },
+                },
+                required: ['summary', 'items'],
+              },
+            },
+          });
+
+          const parsed = JSON.parse((interaction.output_text ?? '{}').trim()) as {
+            summary?: string;
+            items?: Array<{headline?: string; date?: string; details?: string; sourceIndex?: number}>;
+          };
+
+          summary = safeString(parsed.summary, 420);
+          items = (parsed.items ?? [])
+            .slice(0, 5)
+            .map((it) => {
+              const srcIdx =
+                typeof it.sourceIndex === 'number' &&
+                Number.isInteger(it.sourceIndex) &&
+                it.sourceIndex >= 0 &&
+                it.sourceIndex < releases.length
+                  ? it.sourceIndex
+                  : -1;
+              const matched = srcIdx >= 0 ? releases[srcIdx] : null;
+              return {
+                headline: safeString(it.headline, 170) || matched?.title || '',
+                date: safeString(it.date, 50) || (matched ? formatDmvDate(matched.date) : 'Recent'),
+                details: safeString(it.details, 460),
+                url: matched && isAllowedDmvUrl(matched.url) ? matched.url : undefined,
+              };
+            })
+            .filter((it) => Boolean(it.headline));
+        } catch {
+          const direct = buildDirectFeedFallback();
+          summary = direct.summary;
+          items = direct.items;
+          usedModel = direct.model;
         }
+      } else {
+        const direct = buildDirectFeedFallback();
+        summary = direct.summary;
+        items = direct.items;
+        usedModel = direct.model;
       }
 
-      if (!items.length && rawText) {
-        // Fallback plain-text paragraph parsing if model didn't follow ITEM: lines strictly
-        const fallbackLines = rawText
-          .split(/\r?\n/)
-          .map((l) => l.replace(/^[-•*\d.)\s]+/, '').trim())
-          .filter(Boolean);
-        if (!summary && fallbackLines.length) {
-          summary = safeString(fallbackLines[0], 420);
-        }
-        for (const l of fallbackLines.slice(1, 6)) {
-          items.push({headline: safeString(l, 220), details: ''});
-        }
+      if (!items.length) {
+        const direct = buildDirectFeedFallback();
+        summary = summary || direct.summary;
+        items = direct.items;
       }
 
       const entry: DmvNewsCacheEntry = {
@@ -1000,9 +1151,9 @@ function createApiRouter(): express.Router {
         expiresAt: Date.now() + DMV_NEWS_TTL_MS,
         topic,
         lang,
-        summary: summary || safeString(rawText, 400),
-        items: items.slice(0, 6),
-        sources: Array.from(sourcesByUrl.values()).slice(0, 8),
+        summary: summary || 'Latest official announcements from the California DMV Newsroom.',
+        items: items.slice(0, 5),
+        sources,
         model: usedModel,
       };
       dmvNewsCache.set(cacheKey, entry);
@@ -1015,9 +1166,135 @@ function createApiRouter(): express.Router {
     } catch (err) {
       const {status, message} = formatApiError(err);
       return res.status(status).json({
-        error: message,
+        error: message || 'Could not reach the California DMV Newsroom feed right now.',
         officialNewsUrl: OFFICIAL_DMV_NEWS_URL,
       });
+    }
+  });
+
+  // 6. Calibrated Chapter Readiness, Difficulty Tier & Mastery Rubric via Gemini Decisions API (gemini-decision-2)
+  router.post('/decision', async (req: Request, res: Response) => {
+    try {
+      if (!process.env.GEMINI_API_KEY) {
+        return res.status(503).json({error: 'Gemini Decisions API is not configured on this server.'});
+      }
+
+      const chapterTitle = safeString(req.body?.chapterTitle, 160);
+      const chapterSummary = safeString(req.body?.chapterSummary, 2400);
+      const studentExplanation = safeString(req.body?.studentExplanation, 1200);
+
+      if (!chapterTitle) {
+        return res.status(400).json({error: 'Missing chapterTitle.'});
+      }
+      if (studentExplanation.length < 5) {
+        return res.status(400).json({
+          error: 'Write at least one short sentence explaining the rule so it can be scored.',
+        });
+      }
+
+      const evaluationInput = [
+        `California DMV Study Book Chapter: ${chapterTitle}`,
+        chapterSummary ? `Official Chapter Reference Summary:\n${chapterSummary}` : '',
+        `Student's Rule Recall / Explanation:\n${studentExplanation}`,
+      ]
+        .filter(Boolean)
+        .join('\n\n');
+
+      const result = await decisionsAi.decisions.create({
+        model: DECISION_MODEL,
+        input: evaluationInput,
+        questions: {
+          exam_ready: {
+            type: 'noul',
+            instructions:
+              'Decide whether the student explanation is accurate according to the California Driver Handbook and ready for the California DMV permit exam.',
+            criteria: {
+              true_description: 'Accurate California DMV rule with safe driving action.',
+              false_description: 'Incorrect, unsafe, or missing essential California DMV rule details.',
+            },
+          },
+          difficulty_tier: {
+            type: 'choice',
+            instructions:
+              'Classify this student mastery tier for this California DMV chapter based on their explanation.',
+            criteria: {
+              needs_review:
+                'Student missed the core rule, gave an unsafe/wrong California rule, or left major gaps — should bookmark and review this chapter.',
+              moderate:
+                'Student understands the general idea but omitted key California safety numbers, right-of-way order, or edge conditions.',
+              exam_ready:
+                'Student stated the accurate California rule clearly with the essential safety details needed to pass the DMV exam.',
+            },
+          },
+          mastery_rubric: {
+            type: 'score',
+            instructions:
+              'Score how complete and accurate the student explanation is against California DMV rules.',
+            criteria: [
+              'Incorrect, off-topic, or states an unsafe/wrong California driving rule.',
+              'Vague or mostly incomplete; shows minimal grasp of the chapter rule.',
+              'Partially correct; captures the general idea but misses important conditions or safety numbers.',
+              'Accurate California rule with clear safe-driving action, missing only minor detail.',
+              'Complete, exam-ready California DMV rule with exact safety numbers, right-of-way, or key exceptions.',
+            ],
+          },
+        },
+      });
+
+      const answers = result.answers;
+      const examReadyAns = answers?.exam_ready;
+      const tierAns = answers?.difficulty_tier;
+      const rubricAns = answers?.mastery_rubric;
+
+      if (
+        !examReadyAns ||
+        examReadyAns.type !== 'noul' ||
+        !tierAns ||
+        tierAns.type !== 'choice' ||
+        !rubricAns ||
+        rubricAns.type !== 'score'
+      ) {
+        return res.status(502).json({
+          error: 'Gemini Decisions API returned an incomplete evaluation. Please try again.',
+        });
+      }
+
+      const yesProb = Number(examReadyAns.noul ?? 0);
+      const rawScore = Number(rubricAns.score ?? 0);
+      const nearestLevel = Math.max(0, Math.min(4, Math.round(rawScore)));
+      const rubricProbs = Array.isArray(rubricAns.probabilities) ? rubricAns.probabilities : [];
+      const expectedScore =
+        rubricProbs.length > 0
+          ? rubricProbs.reduce((sum: number, p: number, idx: number) => sum + Number(p) * idx, 0)
+          : rawScore;
+      const matchedCriterion =
+        (rubricAns.legend && rubricAns.legend[String(nearestLevel)]) || '';
+
+      return res.json({
+        model: DECISION_MODEL,
+        examReady: {
+          answer: yesProb >= 0.5,
+          probability: Number(examReadyAns.confidence ?? Math.max(yesProb, 1 - yesProb)),
+          yesProbability: yesProb,
+          noProbability: Number((1 - yesProb).toFixed(4)),
+        },
+        difficultyTier: {
+          choice: String(tierAns.choice || 'moderate'),
+          probability: Number(tierAns.confidence ?? 0),
+          probabilities: tierAns.probabilities || {},
+        },
+        masteryRubric: {
+          score: Number(rawScore.toFixed(1)),
+          level: nearestLevel,
+          maxScore: 4,
+          criterion: String(matchedCriterion),
+          expectedScore: Number(expectedScore.toFixed(2)),
+          probabilities: rubricProbs,
+        },
+      });
+    } catch (err) {
+      const {status, message} = formatApiError(err);
+      return res.status(status).json({error: message});
     }
   });
 
@@ -1029,6 +1306,7 @@ const STATIC_TEXT_FILES: Record<string, string> = {
   'test.html': 'text/html; charset=utf-8',
   'ai-layer.js': 'application/javascript; charset=utf-8',
   'ai-layer.css': 'text/css; charset=utf-8',
+  'three-explorer.js': 'application/javascript; charset=utf-8',
 };
 
 function isDataPackFile(fileName: string): boolean {
@@ -1083,6 +1361,16 @@ async function startServer(): Promise<void> {
     const vite = await createViteServer({
       server: {middlewareMode: true},
       appType: 'custom',
+    });
+    // Rewrite /three-explorer.js to /src/three-explorer.ts in dev so Vite resolves Three.js & TS on the fly
+    app.use((req, _res, next) => {
+      if ((req.method === 'GET' || req.method === 'HEAD') && req.url) {
+        const [pathname, query] = req.url.split('?');
+        if (pathname === '/three-explorer.js') {
+          req.url = `/src/three-explorer.ts${query ? '?' + query : ''}`;
+        }
+      }
+      next();
     });
     app.use(vite.middlewares);
   }
