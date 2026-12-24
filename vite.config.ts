@@ -3,7 +3,7 @@ import path from 'path';
 import {buildSync} from 'esbuild';
 import {defineConfig} from 'vite';
 
-const STATIC_FILES = ['index.html', 'test.html', 'ai-layer.js', 'ai-layer.css'];
+const STATIC_FILES = ['index.html', 'test.html', 'ai-layer.js', 'ai-layer.css', 'design.css', 'road-preview.png'];
 
 function getDataPackFiles(rootDir: string): string[] {
   return fs

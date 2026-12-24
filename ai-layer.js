@@ -29,7 +29,7 @@
       micHint: 'Tip: Type a question or tap the mic button once to speak, then tap Stop.',
       send: 'Send',
       clear: 'Clear',
-      whyBtn: 'Why? Explain it to me',
+      whyBtn: 'Explain this answer',
       whyLoading: 'Asking instructor…',
       whyRuleLabel: 'The California rule',
       whyMissedLabel: 'What you missed in the picture',
@@ -325,8 +325,16 @@
   };
 
   const VOICE_RATES = [0.85, 1, 1.15, 1.25];
+  let aiReady = false;
+
+  function aiOnly(node) {
+    node.dataset.requiresAi = '';
+    node.hidden = !aiReady;
+    return node;
+  }
 
   function getVoiceMode() {
+    if (!aiReady) return 'classic';
     try {
       return localStorage.getItem(VOICE_KEY) === 'gemini' ? 'gemini' : 'classic';
     } catch {
@@ -928,7 +936,7 @@
       speakCurrentOrGreetingOnGeminiEnable();
     };
 
-    wrap.append(classicBtn, geminiBtn);
+    wrap.append(classicBtn, aiOnly(geminiBtn));
     voiceSwitchGroups.push(wrap);
     return wrap;
   }
@@ -965,10 +973,7 @@
   let settingsSpeedLabelEl = null;
   let settingsLangLabelEl = null;
   let settingsToolsLabelEl = null;
-  let examPopBtn = null;
   let threePopBtn = null;
-  let examRailBtn = null;
-  let examRailLabelEl = null;
 
   function buildSpeedControl() {
     const wrap = el('div', '', 'ds-ai-speed-group');
@@ -1014,15 +1019,13 @@
 
   function renderSettingsCopy() {
     const copy = t();
-    if (settingsTriggerLabelEl) settingsTriggerLabelEl.textContent = `⚙ ${copy.settingsBtn}`;
-    if (settingsTitleEl) settingsTitleEl.textContent = copy.settingsTitle;
+    if (settingsTriggerLabelEl) settingsTriggerLabelEl.textContent = isBookPage ? 'Audio' : 'Settings';
+    if (settingsTitleEl) settingsTitleEl.textContent = aiReady ? copy.settingsTitle : 'Audio settings';
     if (settingsVoiceLabelEl) settingsVoiceLabelEl.textContent = copy.settingsVoice;
     if (settingsSpeedLabelEl) settingsSpeedLabelEl.textContent = copy.settingsSpeed;
     if (settingsLangLabelEl) settingsLangLabelEl.textContent = copy.settingsLang;
     if (settingsToolsLabelEl) settingsToolsLabelEl.textContent = copy.settingsTools;
-    if (examPopBtn) examPopBtn.firstChild.textContent = `⏱ ${copy.examPopBtn}`;
     if (threePopBtn) threePopBtn.firstChild.textContent = `🧊 ${copy.threePopBtn}`;
-    if (examRailLabelEl) examRailLabelEl.textContent = `⏱ ${copy.examRailBtn}`;
     syncSettingsTriggerChip();
   }
 
@@ -1069,7 +1072,7 @@
       settingsPopoverEl = el('div', '', 'ds-ai-settings-popover');
       settingsPopoverEl.hidden = true;
       settingsPopoverEl.setAttribute('role', 'dialog');
-      settingsPopoverEl.setAttribute('aria-label', 'Study and AI Settings');
+      settingsPopoverEl.setAttribute('aria-label', 'Audio and study settings');
       settingsPopoverEl.addEventListener('click', (e) => e.stopPropagation());
       settingsPopoverEl.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
@@ -1083,7 +1086,7 @@
       settingsTitleEl = el('div', t().settingsTitle, 'ds-ai-pop-title');
       const popClose = el('button', '×', 'ds-ai-icon-btn');
       popClose.type = 'button';
-      popClose.setAttribute('aria-label', 'Close AI tools menu');
+      popClose.setAttribute('aria-label', 'Close settings');
       popClose.onclick = () => setSettingsOpen(false);
       popHead.append(settingsTitleEl, popClose);
 
@@ -1102,18 +1105,6 @@
       const toolsSec = el('div', '', 'ds-ai-pop-actions');
       settingsToolsLabelEl = el('div', t().settingsTools, 'ds-ai-pop-label');
 
-      examPopBtn = el('button', '', 'ds-ai-pop-action-btn ds-exam-accent');
-      examPopBtn.type = 'button';
-      examPopBtn.append(el('span', `⏱ ${t().examPopBtn}`), el('span', '46Q'));
-      examPopBtn.onclick = () => {
-        setSettingsOpen(false);
-        if (isBookPage) {
-          setExamOpen(true);
-        } else {
-          window.location.href = 'index.html#timed-exam-46';
-        }
-      };
-
       threePopBtn = el('button', '', 'ds-ai-pop-action-btn');
       threePopBtn.type = 'button';
       threePopBtn.append(el('span', `🧊 ${t().threePopBtn}`), el('span', '3D'));
@@ -1131,8 +1122,8 @@
         setNewsOpen(true);
       };
 
-      toolsSec.append(settingsToolsLabelEl, examPopBtn, threePopBtn, newsTriggerBtn);
-      settingsPopoverEl.append(popHead, voiceSec, speedSec, langSec, toolsSec);
+      toolsSec.append(settingsToolsLabelEl, threePopBtn, newsTriggerBtn);
+      settingsPopoverEl.append(popHead, voiceSec, speedSec, aiOnly(langSec), toolsSec);
       settingsWrap.append(settingsTriggerBtn, settingsPopoverEl);
       box.append(settingsWrap);
       nav.appendChild(box);
@@ -1144,7 +1135,7 @@
       });
     }
 
-    // Study Book: sidebar quick-access buttons (Bookmarks + 46-Q Timed Exam) above DMV handbook links
+    // Study Book bookmark access above the handbook links.
     if (isBookPage) {
       const rail = document.querySelector('.rail');
       const railRef = rail?.querySelector('.rail-ref') || null;
@@ -1158,21 +1149,11 @@
         if (railRef) rail.insertBefore(bmRailBtn, railRef);
         else rail.appendChild(bmRailBtn);
       }
-      if (rail && !rail.querySelector('.ds-exam-rail-btn')) {
-        examRailBtn = el('button', '', 'ds-exam-rail-btn');
-        examRailBtn.type = 'button';
-        examRailLabelEl = el('span', `⏱ ${t().examRailBtn}`);
-        const tag = el('span', '38/46', 'ds-exam-rail-tag');
-        examRailBtn.append(examRailLabelEl, tag);
-        examRailBtn.onclick = () => setExamOpen(true);
-        if (railRef) rail.insertBefore(examRailBtn, railRef);
-        else rail.appendChild(examRailBtn);
-      }
     }
 
-    // Study Book: also place bookmark scene toggle & compact voice switch beside Read aloud in scene tools
+    // Study Book: keep scene bookmarking with the player.
     const sceneTools = document.querySelector('.scene-tools');
-    if (sceneTools && !sceneTools.querySelector('.ds-ai-book-voice-inline')) {
+    if (sceneTools) {
       const voiceBtn = document.getElementById('voice');
       if (isBookPage && !sceneTools.querySelector('.ds-bm-scene-btn')) {
         bmSceneBtn = el('button', `☆ ${t().bmSaveScene}`, 'ds-bm-scene-btn');
@@ -1203,7 +1184,6 @@
           }, 0);
         });
       }
-      sceneTools.appendChild(buildVoiceSwitch('ds-ai-book-voice-inline'));
     }
 
     syncVoiceSwitches();
@@ -1432,7 +1412,7 @@
   let panelOpen = false;
   let chatBusy = false;
 
-  let fabBtn, panelEl, panelTitleEl, panelCtxEl, messagesEl, startersEl, inputEl, micBtn, sendBtn, micHintEl, clearBtn;
+  let panelTrigger, panelEl, panelTitleEl, panelCtxEl, messagesEl, startersEl, inputEl, micBtn, sendBtn, micHintEl, clearBtn;
 
   function syncChatRoleButtons() {
     for (const btn of chatRoleButtons) {
@@ -1442,7 +1422,7 @@
 
   function renderPanelCopy() {
     const copy = t();
-    if (fabBtn) fabBtn.lastElementChild.textContent = copy.askBtn;
+    for (const trigger of document.querySelectorAll('[data-ask-instructor]')) trigger.textContent = copy.askBtn;
     if (panelTitleEl) panelTitleEl.textContent = copy.panelTitle;
     if (inputEl) inputEl.placeholder = copy.placeholder;
     if (micBtn && !micBtn.classList.contains('is-recording')) micBtn.textContent = copy.holdMic;
@@ -1766,10 +1746,12 @@
     }
   }
 
-  function setPanelOpen(open) {
+  function setPanelOpen(open, trigger) {
+    if (!panelEl) return;
+    if (trigger) panelTrigger = trigger;
     panelOpen = open;
     panelEl.hidden = !open;
-    fabBtn.setAttribute('aria-expanded', String(open));
+    panelTrigger?.setAttribute('aria-expanded', String(open));
     if (open) {
       setSettingsOpen(false);
       if (bmOpen) setBookmarksOpen(false);
@@ -1782,26 +1764,18 @@
     }
   }
 
+  function instructorButton() {
+    const trigger=el('button',t().askBtn,'ds-ch-action-btn');
+    trigger.type='button';
+    trigger.dataset.askInstructor='';
+    trigger.setAttribute('aria-expanded','false');
+    trigger.setAttribute('aria-controls','ds-ai-panel');
+    trigger.onclick=()=>setPanelOpen(!panelOpen,trigger);
+    return aiOnly(trigger);
+  }
+
   function mountInstructorPanel() {
-    if (document.getElementById('ds-ai-fab')) return;
-
-    fabBtn = el('button', '', 'ds-ai-fab');
-    fabBtn.id = 'ds-ai-fab';
-    fabBtn.type = 'button';
-    fabBtn.setAttribute('aria-expanded', 'false');
-    fabBtn.setAttribute('aria-controls', 'ds-ai-panel');
-
-    const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-    icon.setAttribute('viewBox', '0 0 24 24');
-    icon.setAttribute('fill', 'none');
-    icon.setAttribute('stroke', 'currentColor');
-    icon.setAttribute('stroke-width', '2');
-    icon.setAttribute('aria-hidden', 'true');
-    const p1 = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    p1.setAttribute('d', 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z');
-    icon.appendChild(p1);
-    fabBtn.append(icon, el('span', t().askBtn));
-    fabBtn.onclick = () => setPanelOpen(!panelOpen);
+    if (panelEl) return;
 
     panelEl = el('aside', '', 'ds-ai-panel');
     panelEl.id = 'ds-ai-panel';
@@ -1812,7 +1786,7 @@
     panelEl.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         setPanelOpen(false);
-        fabBtn.focus();
+        panelTrigger?.focus();
       }
       e.stopPropagation();
     });
@@ -1895,7 +1869,7 @@
     micHintEl = el('div', t().micHint, 'ds-ai-mic-hint');
 
     panelEl.append(head, roleBar, messagesEl, startersEl, composer, micHintEl);
-    document.body.append(fabBtn, panelEl);
+    document.body.append(panelEl);
     renderPanelCopy();
   }
 
@@ -1934,7 +1908,7 @@
     const followBtn = el('button', copy.askFollowUp, 'ds-ai-hear-btn');
     followBtn.type = 'button';
     followBtn.onclick = () => {
-      setPanelOpen(true);
+      setPanelOpen(true,followBtn);
       inputEl.focus();
     };
 
@@ -2004,7 +1978,7 @@
   }
 
   function injectWhyButtonIfNeeded() {
-    if (!isTestPage || typeof window.__dsTestContext !== 'function') return;
+    if (!aiReady || !isTestPage || typeof window.__dsTestContext !== 'function') return;
     const ctx = window.__dsTestContext();
     const area = document.getElementById('decision');
     if (!area) return;
@@ -2013,7 +1987,9 @@
     if (existing) existing.remove();
     activeWhyContainer = null;
 
-    if ((ctx.phase !== 'answer' && ctx.phase !== 'review') || !ctx.question) return;
+    if ((ctx.phase !== 'answer' && ctx.phase !== 'review') || !ctx.question || ctx.selected===null) return;
+    const feedbackEl = area.querySelector('.feedback');
+    if (!feedbackEl) return;
 
     const wrap = el('div', '', 'ds-ai-why-wrap');
     const btnEl = el('button', t().whyBtn, 'ds-ai-why-btn');
@@ -2021,12 +1997,7 @@
     btnEl.onclick = () => loadWhyExplanation(wrap, btnEl, ctx.question, ctx.selected);
     wrap.appendChild(btnEl);
 
-    const feedbackEl = area.querySelector('.feedback');
-    if (feedbackEl) {
-      feedbackEl.insertAdjacentElement('afterend', wrap);
-    } else {
-      area.appendChild(wrap);
-    }
+    feedbackEl.insertAdjacentElement('afterend', wrap);
     activeWhyContainer = {wrap, btnEl, scene: ctx.question, selectedIndex: ctx.selected};
   }
 
@@ -2244,6 +2215,7 @@
   }
 
   function mountStudyCoachIfNeeded() {
+    if (!aiReady) return;
     const payload = readSavedTestResultForCoach();
 
     // Target 1: test.html Results screen
@@ -2254,11 +2226,7 @@
       if (old) old.remove();
       if (!payload) return;
 
-      const card = buildCoachCardShell(payload);
-      const resultList = area.querySelector('.result-list');
-      if (resultList) resultList.insertAdjacentElement('beforebegin', card);
-      else area.appendChild(card);
-      populateCoachCard(card, payload, false);
+      area.appendChild(buildCoachCardShell(payload));
       return;
     }
 
@@ -2270,11 +2238,7 @@
       if (old) old.remove();
       if (!payload || !payload.missedItems.length) return;
 
-      const card = buildCoachCardShell(payload);
-      const topicsNode = document.getElementById('study-topics');
-      if (topicsNode) topicsNode.insertAdjacentElement('beforebegin', card);
-      else planSection.appendChild(card);
-      populateCoachCard(card, payload, false);
+      planSection.appendChild(buildCoachCardShell(payload));
     }
   }
 
@@ -2295,7 +2259,18 @@
 
     head.append(left, actions);
     const bodyEl = el('div', '', 'ds-ai-coach-body');
-    card.append(head, bodyEl);
+    const content=el('div');
+    content.hidden=true;
+    content.append(head,bodyEl);
+    const trigger=el('button','Study plan','ds-ai-secondary-btn');
+    trigger.type='button';
+    trigger.setAttribute('aria-expanded','false');
+    trigger.onclick=()=>{
+      content.hidden=!content.hidden;
+      trigger.setAttribute('aria-expanded',String(!content.hidden));
+      if(!content.hidden&&!bodyEl.hasChildNodes())populateCoachCard(card,payload,false);
+    };
+    card.append(trigger,content);
     return card;
   }
 
@@ -2893,7 +2868,7 @@
     const ctx = typeof window.__dsBookContext === 'function' ? window.__dsBookContext() : null;
     const ch = ctx?.chapter || null;
 
-    let bar = introHeader.querySelector('.ds-ch-header-bar');
+    let bar = chapterSec.querySelector('.ds-ch-header-bar');
     if (!bar) {
       bar = el('div', '', 'ds-ch-header-bar');
 
@@ -2909,8 +2884,10 @@
       chapterHeaderThreeBtn.type = 'button';
       chapterHeaderThreeBtn.onclick = () => openThreeExplorerForChapter();
 
-      bar.append(chapterHeaderBmBtn, chapterHeaderDecisionBtn, chapterHeaderThreeBtn);
-      introHeader.appendChild(bar);
+      introHeader.appendChild(chapterHeaderBmBtn);
+      bar.append(aiOnly(chapterHeaderDecisionBtn),instructorButton());
+      chapterSec.querySelector('#chapter-practice').insertAdjacentElement('afterend',bar);
+      chapterSec.querySelector('.media-tabs').append(chapterHeaderThreeBtn);
     }
 
     if (!ch) {
@@ -2918,7 +2895,7 @@
       return;
     }
 
-    bar.hidden = false;
+    bar.hidden = !aiReady;
     const id = `chapter:${ch.id}`;
     chapterHeaderBmBtn.dataset.chapterBmId = id;
     chapterHeaderBmBtn.onclick = () => toggleChapterBookmarkById(ch.id, ch.title);
@@ -3666,6 +3643,8 @@
   let examConfirmSubmit = false;
   let examSetupLimitSec = 1800; // 30 min default
   let examSetupMode = 'strict'; // 'strict' | 'practice'
+  let mockFormat = 46;
+  let examOpener = null;
 
   function readExamHistory() {
     try {
@@ -3824,11 +3803,11 @@
     const timerEl = examTopbarEl.querySelector('.ds-exam-timer');
     if (!timerEl) return;
     if (examState.limitSec > 0) {
-      timerEl.textContent = `⏱ ${formatExamClock(examState.remainingSec)}`;
+      timerEl.textContent = `Time left · ${formatExamClock(examState.remainingSec)}`;
       timerEl.classList.toggle('is-warn', examState.remainingSec <= 300 && examState.remainingSec > 60);
       timerEl.classList.toggle('is-danger', examState.remainingSec <= 60);
     } else {
-      timerEl.textContent = `⏱ ${formatExamClock(examState.elapsedSec)}`;
+      timerEl.textContent = `Untimed · ${formatExamClock(examState.elapsedSec)} elapsed`;
       timerEl.classList.remove('is-warn', 'is-danger');
     }
   }
@@ -3909,9 +3888,6 @@
     examBodyEl.replaceChildren();
 
     if (!examState || examState.status === 'setup') {
-      examTopbarEl.hidden = true;
-      if (examProgressFillEl) examProgressFillEl.style.width = '0%';
-      renderExamSetupScreen();
       return;
     }
 
@@ -3926,19 +3902,48 @@
     renderExamReportScreen(allQ, chapterMap);
   }
 
-  function renderExamSetupScreen() {
+  function renderMockSetup(focusSelector) {
+    const host=document.getElementById('mock-options');
+    if(!host||host.closest('[hidden]'))return;
+    const mock36=window.__dsMock36();
+    const formats=el('div','','mock-formats');
+    const timed=examSetupLimitSec>0;
+    const format=(count,description,timer,pass)=>{
+      const button=el('button','','mock-format');
+      button.type='button';
+      button.dataset.format=String(count);
+      button.setAttribute('aria-pressed',String(mockFormat===count));
+      const metrics=el('span','','mock-metrics');
+      for(const [label,value] of [['Questions',count],['Timer',timer],['Pass mark',`${pass} / ${count}`]]){
+        const item=el('span',label);
+        item.append(el('b',String(value)));
+        metrics.append(item);
+      }
+      button.append(el('strong',`${count}-question mock ${count===EXAM_TOTAL?'exam':'test'}`),el('span',description,'mock-description'),metrics);
+      button.onclick=()=>{mockFormat=count;renderMockSetup(`[data-format="${count}"]`);};
+      return button;
+    };
+    formats.append(
+      format(mock36.size,'Always untimed. Questions drawn at random from every chapter.','Untimed',mock36.pass),
+      format(EXAM_TOTAL,'Timed by default. Road-sign and handbook questions, with flag for review.',timed?`${examSetupLimitSec/60} min · Timed`:'Untimed',EXAM_PASS),
+    );
+    const controls=el('div','','mock-controls');
+    host.replaceChildren(formats,controls);
+    if(mockFormat===EXAM_TOTAL)renderExamSetupScreen(controls);
+    else{
+      const actions=el('div','','ds-exam-footer-nav');
+      const label=mock36.graded?'View 36-question results':mock36.answered?'Resume untimed mock test':'Start untimed mock test';
+      const launch=el('a',`${label} →`,'ds-exam-launch-btn');
+      launch.href='#mock-test-36';
+      actions.append(el('span','Graded at the end.','ds-ai-mic-hint'),launch);
+      controls.append(actions);
+    }
+    if(focusSelector)host.querySelector(focusSelector)?.focus({preventScroll:true});
+  }
+
+  function renderExamSetupScreen(host) {
     const saved = readSavedExamState();
     const hasInProgress = saved && saved.status === 'active';
-
-    const rulesBox = el('div', '', 'ds-exam-rules-box');
-    const r1 = el('div');
-    r1.append(el('div', '46 Questions', 'ds-exam-rule-num'), el('div', 'Stratified signs + rules', 'ds-exam-rule-lbl'));
-    const r2 = el('div');
-    r2.append(el('div', '38 / 46 (83%)', 'ds-exam-rule-num'), el('div', 'Official CA pass score', 'ds-exam-rule-lbl'));
-    const r3 = el('div');
-    r3.append(el('div', 'Max 8 Misses', 'ds-exam-rule-num'), el('div', 'Drawn from 180-Q bank', 'ds-exam-rule-lbl'));
-    rulesBox.append(r1, r2, r3);
-    examBodyEl.appendChild(rulesBox);
 
     if (hasInProgress) {
       const answeredCount = saved.answers.filter((a) => a !== null).length;
@@ -3960,11 +3965,10 @@
       resumeBtn.onclick = () => {
         examState = saved;
         examState.paused = false;
-        renderExamModal();
-        startExamTimer();
+        setExamOpen(true);
       };
       resumeCard.append(txt, resumeBtn);
-      examBodyEl.appendChild(resumeCard);
+      host.appendChild(resumeCard);
     }
 
     const setupGrid = el('div', '', 'ds-exam-setup-grid');
@@ -3974,16 +3978,17 @@
     timeCard.append(el('strong', 'Exam timer'));
     const timeRow = el('div', '', 'ds-exam-option-row');
     [
-      {sec: 1800, label: '30 min (DMV standard)'},
-      {sec: 2700, label: '45 min (Relaxed)'},
+      {sec: 1800, label: '30 min · Timed'},
+      {sec: 2700, label: '45 min · Timed'},
       {sec: 0, label: 'Untimed'},
     ].forEach((opt) => {
       const btn = el('button', opt.label, 'ds-exam-opt-btn');
       btn.type = 'button';
+      btn.dataset.limit=String(opt.sec);
       btn.setAttribute('aria-pressed', String(examSetupLimitSec === opt.sec));
       btn.onclick = () => {
         examSetupLimitSec = opt.sec;
-        renderExamModal();
+        renderMockSetup(`[data-limit="${opt.sec}"]`);
       };
       timeRow.appendChild(btn);
     });
@@ -3991,37 +3996,41 @@
 
     // Feedback mode chooser
     const modeCard = el('div', '', 'ds-exam-setup-card');
-    modeCard.append(el('strong', 'Exam simulation mode'));
+    modeCard.append(el('strong', 'Feedback'));
     const modeRow = el('div', '', 'ds-exam-option-row');
     [
-      {key: 'strict', label: 'Real DMV Exam (grade at end)'},
+      {key: 'strict', label: 'Grade at end'},
       {key: 'practice', label: 'Instant feedback'},
     ].forEach((opt) => {
       const btn = el('button', opt.label, 'ds-exam-opt-btn');
       btn.type = 'button';
+      btn.dataset.feedbackMode=opt.key;
       btn.setAttribute('aria-pressed', String(examSetupMode === opt.key));
       btn.onclick = () => {
         examSetupMode = opt.key;
-        renderExamModal();
+        renderMockSetup(`[data-feedback-mode="${opt.key}"]`);
       };
       modeRow.appendChild(btn);
     });
     modeCard.append(modeRow);
 
     setupGrid.append(timeCard, modeCard);
-    examBodyEl.appendChild(setupGrid);
+    host.appendChild(setupGrid);
 
     const startRow = el('div', '', 'ds-exam-footer-nav');
     const tip = el('span', 'Shortcuts: keys 1–4 or A–D to answer · ←/→ to move · F to flag', 'ds-ai-mic-hint');
     const startBtn = el(
       'button',
-      hasInProgress ? 'Start Fresh 46-Question Exam →' : 'Start 46-Question Timed Exam →',
+      `${hasInProgress ? 'Start fresh' : 'Start'} 46-question ${examSetupLimitSec>0?'timed':'untimed'} mock exam →`,
       'ds-exam-launch-btn',
     );
     startBtn.type = 'button';
-    startBtn.onclick = () => startNewExamSession();
+    startBtn.onclick = () => {
+      startNewExamSession();
+      setExamOpen(true);
+    };
     startRow.append(tip, startBtn);
-    examBodyEl.appendChild(startRow);
+    host.appendChild(startRow);
 
     const history = readExamHistory();
     if (history.length) {
@@ -4040,7 +4049,7 @@
         list.appendChild(row);
       }
       histBox.appendChild(list);
-      examBodyEl.appendChild(histBox);
+      host.appendChild(histBox);
     }
   }
 
@@ -4320,7 +4329,7 @@
     newBtn.onclick = () => {
       examState = null;
       writeSavedExamState(null);
-      renderExamModal();
+      setExamOpen(false);
     };
     vRight.appendChild(newBtn);
     verdict.append(vLeft, vRight);
@@ -4468,23 +4477,21 @@
     examOpen = open;
     examBackdropEl.hidden = !open;
     if (open) {
+      examOpener=document.activeElement;
       setSettingsOpen(false);
       if (panelOpen) setPanelOpen(false);
       if (newsOpen) setNewsOpen(false);
       if (bmOpen) setBookmarksOpen(false);
-      if (!examState) {
-        const saved = readSavedExamState();
-        examState = saved && saved.status === 'active' ? {status: 'setup'} : {status: 'setup'};
-      }
       renderExamModal();
+      examBackdropEl.querySelector('.ds-exam-modal')?.focus({preventScroll:true});
       if (examState?.status === 'active' && !examState.paused) {
         startExamTimer();
       }
     } else {
       stopExamTimer();
-      if (window.location.hash === '#timed-exam-46') {
-        window.location.hash = '#mock-test';
-      }
+      renderMockSetup();
+      const fallback=document.querySelector('.mock-format[aria-pressed="true"]');
+      (examOpener?.isConnected?examOpener:fallback)?.focus({preventScroll:true});
     }
   }
 
@@ -4501,7 +4508,8 @@
     const modal = el('section', '', 'ds-ai-news-modal ds-exam-modal');
     modal.setAttribute('role', 'dialog');
     modal.setAttribute('aria-modal', 'true');
-    modal.setAttribute('aria-label', 'Timed 46-Question California DMV Mock Exam');
+    modal.setAttribute('aria-label', '46-question California DMV mock exam');
+    modal.tabIndex=-1;
     modal.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') {
         setExamOpen(false);
@@ -4546,12 +4554,12 @@
     const head = el('div', '', 'ds-ai-panel-head');
     const titleGroup = el('div', '', 'ds-ai-panel-title-group');
     titleGroup.append(
-      el('div', 'California DMV 46-Question Timed Exam', 'ds-ai-panel-title'),
-      el('div', 'Official permit knowledge test format · 38/46 (83%) to pass · Works offline', 'ds-ai-panel-context'),
+      el('div', '46-question California DMV mock exam', 'ds-ai-panel-title'),
+      el('div', '38 / 46 to pass · Works offline', 'ds-ai-panel-context'),
     );
     const closeBtn = el('button', '×', 'ds-ai-icon-btn');
     closeBtn.type = 'button';
-    closeBtn.setAttribute('aria-label', 'Close timed DMV mock exam');
+    closeBtn.setAttribute('aria-label', 'Close mock exam');
     closeBtn.onclick = () => setExamOpen(false);
     head.append(titleGroup, closeBtn);
 
@@ -4567,42 +4575,6 @@
     modal.append(head, progressTrack, examTopbarEl, examBodyEl);
     examBackdropEl.appendChild(modal);
     document.body.appendChild(examBackdropEl);
-  }
-
-  function injectExamBannerIfNeeded() {
-    if (!isBookPage) return;
-    const quizSection = document.getElementById('quiz');
-    if (!quizSection || quizSection.hidden) return;
-    const hash = window.location.hash.slice(1);
-    if (hash !== 'mock-test' && hash !== 'quiz') {
-      const existing = quizSection.querySelector('.ds-exam-banner');
-      if (existing) existing.remove();
-      return;
-    }
-    if (quizSection.querySelector('.ds-exam-banner')) return;
-
-    const banner = el('div', '', 'ds-exam-banner');
-    const textWrap = el('div', '', 'ds-exam-banner-text');
-    textWrap.append(
-      el('div', 'Official California Permit Format', 'ds-exam-banner-kicker'),
-      el('h3', 'Timed 46-Question California DMV Mock Exam', 'ds-exam-banner-title'),
-      el(
-        'p',
-        '30-minute countdown timer, 46 stratified road-sign & handbook questions, flag-for-review map, chapter score breakdown, and 38/46 pass scoring.',
-        'ds-exam-banner-desc',
-      ),
-    );
-    const launchBtn = el('button', '⏱ Start 46-Q Timed Exam →', 'ds-exam-launch-btn');
-    launchBtn.type = 'button';
-    launchBtn.onclick = () => setExamOpen(true);
-    banner.append(textWrap, launchBtn);
-
-    const quizCard = document.getElementById('quiz-card');
-    if (quizCard && quizCard.parentNode === quizSection) {
-      quizSection.insertBefore(banner, quizCard);
-    } else {
-      quizSection.prepend(banner);
-    }
   }
 
   // =========================================================================
@@ -4901,44 +4873,64 @@
   // =========================================================================
   // BOOTSTRAP & EVENT WIRING
   // =========================================================================
+  async function loadAIAvailability(onAvailable) {
+    if (!['http:','https:'].includes(location.protocol)) return;
+    try {
+      const response=await fetch('/api/ai/health');
+      if(!response.ok||(await response.json()).aiReady!==true)return;
+      aiReady=true;
+      for(const node of document.querySelectorAll('[data-requires-ai]'))node.hidden=false;
+      mountInstructorPanel();
+      if(isBookPage)mountDecisionModal();
+      syncVoiceSwitches();
+      renderSettingsCopy();
+      onAvailable();
+    }catch{
+      // A local or offline session continues with built-in explanations and narration.
+    }
+  }
+
   function init() {
     mountHeaderControls();
-    mountInstructorPanel();
     mountNewsModal();
     if (isBookPage) {
       mountBookmarksModal();
       mountExamModal();
-      mountDecisionModal();
+      const resourceNav=document.querySelector('.home-resources');
+      if(resourceNav){
+        const news=el('button',t().newsBtn,'ds-resource-news');
+        news.type='button';
+        news.onclick=()=>setNewsOpen(true);
+        resourceNav.append(news);
+      }
     }
 
-    if (isTestPage) {
-      window.addEventListener('ds:test-render', () => {
-        updatePanelContextLabel();
-        injectWhyButtonIfNeeded();
-        mountStudyCoachIfNeeded();
-      });
-      // Initial sync
+    const syncTest = () => {
       updatePanelContextLabel();
       injectWhyButtonIfNeeded();
       mountStudyCoachIfNeeded();
+    };
+    const syncBookQuiz=()=>{
+      const target=document.querySelector('#quiz-card .results');
+      if(!aiReady||!target||target.closest('[hidden]')||target.parentElement.querySelector('[data-ask-instructor]'))return;
+      target.after(instructorButton());
+    };
+    const syncBook = () => {
+      updatePanelContextLabel();
+      mountStudyCoachIfNeeded();
+      decorateBookBookmarks();
+      syncBookQuiz();
+      if(location.hash==='#timed-exam-46')mockFormat=EXAM_TOTAL;
+      renderMockSetup();
+    };
+    if(isTestPage)window.addEventListener('ds:test-render',syncTest);
+    if(isBookPage){
+      window.addEventListener('ds:book-route',syncBook);
+      window.addEventListener('ds:quiz-graded',syncBookQuiz);
     }
-
-    if (isBookPage) {
-      const onBookRoute = () => {
-        updatePanelContextLabel();
-        mountStudyCoachIfNeeded();
-        decorateBookBookmarks();
-        injectExamBannerIfNeeded();
-        if (window.location.hash === '#timed-exam-46') {
-          setExamOpen(true);
-        }
-      };
-      window.addEventListener('ds:book-route', onBookRoute);
-      window.addEventListener('hashchange', () => {
-        setTimeout(onBookRoute, 0);
-      });
-      onBookRoute();
-    }
+    const sync=isTestPage?syncTest:syncBook;
+    sync();
+    void loadAIAvailability(sync);
   }
 
   if (document.readyState === 'loading') {

@@ -770,7 +770,7 @@ export function openThreeExplorer(chapterOrScenario?: string): void {
     powerPreference: 'high-performance',
   });
   renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio || 1, 2));
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(canvasHost.clientWidth, canvasHost.clientHeight, false);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
@@ -792,7 +792,7 @@ export function openThreeExplorer(chapterOrScenario?: string): void {
   envScene.dispose();
   pmrem.dispose();
 
-  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.25, 220);
+  const camera = new THREE.PerspectiveCamera(50, canvasHost.clientWidth / canvasHost.clientHeight, 0.25, 220);
   camera.position.set(18, 20, 22);
 
   const controls = new OrbitControls(camera, renderer.domElement);
@@ -1243,9 +1243,9 @@ export function openThreeExplorer(chapterOrScenario?: string): void {
   window.addEventListener('keydown', onKeyDown, true);
 
   const onResize = () => {
-    camera.aspect = window.innerWidth / window.innerHeight;
+    camera.aspect = canvasHost.clientWidth / canvasHost.clientHeight;
     camera.updateProjectionMatrix();
-    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setSize(canvasHost.clientWidth, canvasHost.clientHeight, false);
   };
   window.addEventListener('resize', onResize);
 

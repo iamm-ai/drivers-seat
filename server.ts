@@ -1306,6 +1306,8 @@ const STATIC_TEXT_FILES: Record<string, string> = {
   'test.html': 'text/html; charset=utf-8',
   'ai-layer.js': 'application/javascript; charset=utf-8',
   'ai-layer.css': 'text/css; charset=utf-8',
+  'design.css': 'text/css; charset=utf-8',
+  'road-preview.png': 'image/png',
   'three-explorer.js': 'application/javascript; charset=utf-8',
 };
 
