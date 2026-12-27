@@ -56,13 +56,13 @@ const CHAT_ROLE_CONFIG: Record<
       'Answer as a warm, reassuring California driving instructor in 2 to 4 short sentences in plain everyday language.',
   },
   deep: {
-    model: 'gemini-4-carbon',
+    model: 'gemini-helium',
     label: 'CA Law Expert · Deep',
     styleInstruction:
       'Give a thorough, precise California Vehicle Code & Driver Handbook explanation in 3 to 5 concise sentences, calling out edge cases, right-of-way exceptions, and safety numbers.',
   },
   interactive: {
-    model: 'gemini-4-neon',
+    model: 'gemini-4-hydrogen',
     label: 'Scenario Drill · Interactive',
     styleInstruction:
       'Answer concisely in 2 to 3 short sentences, then end with 1 short real-world California road check question so the student can test their instinct in the next reply.',

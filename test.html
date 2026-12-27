@@ -1021,10 +1021,10 @@ const yieldPath = (distance,x,z,angle) => [[0,0,0,11],[0,distance,0,0],[0,distan
 const wheelPath = angle => [[0,0,0,0],[0,0,angle,0],[0,-.24,angle,0]];
 
 const responseScenes = {
-  red:{rule:'Stop and yield before turning right on red.',safe:reaction('Stopped at the line · yielding',yieldPath(4.2,3.38,10.95,.55)),attempts:{1:reaction('Rolling stop · pedestrian in the crossing',brakePath(.18,4.12,.07,13)),2:reaction('Early right turn · crossing blocked',brakePath(.35,4.46,.10,15))}},
+  red:{rule:'Stop and yield before turning right on red.',safe:reaction('Stopped at the line · yielding',yieldPath(4.2,6.2,13.6,1.45)),attempts:{1:reaction('Rolling stop · pedestrian in the crossing',brakePath(.18,4.12,.07,13)),2:reaction('Early right turn · crossing blocked',brakePath(.35,4.46,.10,15))}},
   dark:{rule:'Treat a dark signal as an all-way stop.',safe:reaction('Stopped · letting the car on the right go first',yieldPath(3.9,0,6.55,0)),attempts:{0:reaction('Entering before the car on the right',brakePath(0,5.6,0,18)),2:reaction('The car on the right has priority',stopPath(4.05))}},
   yellow:{rule:'Stop on yellow when you can do so safely.',safe:reaction('Braking before the limit line',stopPath(15.4,24)),attempts:{0:reaction('Still moving as the signal turns red',brakePath(0,18.0,0,28)),1:reaction('Accelerating as the signal turns red',brakePath(0,19.5,0,38))}},
-  arrow:{rule:'Yield before turning on a flashing yellow arrow.',safe:reaction('Waiting for oncoming traffic',yieldPath(3.3,-1.9,9.6,-.35)),attempts:{1:reaction('Turning across oncoming traffic',brakePath(-1.26,5.3,-.31,14)),2:reaction('Waiting for red does not give you a turn',stopPath(3.55))}},
+  arrow:{rule:'Yield before turning on a flashing yellow arrow.',safe:reaction('Waiting for oncoming traffic',yieldPath(3.3,-7.0,12.4,-1.45)),attempts:{1:reaction('Turning across oncoming traffic',brakePath(-1.26,5.3,-.31,14)),2:reaction('Waiting for red does not give you a turn',stopPath(3.55))}},
   'lane-end':{rule:'Merge left when your lane ends and it is safe.',safe:reaction('Checking left · merging into the through lane',[[0,0,0,38],[0,4,0,34],[-1.9,13,-.16,33],[-3.43,23,0,35]]),attempts:{0:reaction('The left lane travels the same way',drivePath(0,7,0,26)),2:reaction('Staying in the lane that tapers away',brakePath(.35,16,.06,39))}},
   blind:{rule:'Approach a blind intersection at 15 mph or less.',safe:reaction('Slowing and creeping forward to see',[[0,0,0,15],[0,1.3,0,6],[0,1.7,0,3]]),attempts:{0:reaction('Too fast to see past the buildings',brakePath(0,2.70,0,25)),1:reaction('The horn does not make the approach clear',brakePath(0,2.50,0,20))}},
   works:{rule:'Slow down and merge before reaching the cones.',safe:reaction('Slowing · moving left after the gap opens',[[0,0,0,28],[0,4,0,18],[-1.4,7.5,-.16,16],[-3.20,13,0,18]]),attempts:{1:reaction('Driving toward the cone taper',brakePath(.04,8.3,0,32)),2:reaction('Moving left before the lane is clear',brakePath(-1.8,11,-.23,28))}},
@@ -1589,8 +1589,18 @@ function playResponseFrame(key,choice,track,p,clock) {
       controls();render();guide.say(questionAudio());
     }else controls();
   }
+  const snapshots=new Map();
+  function snapshot(key){
+    try{
+      const shot=document.createElement('canvas');shot.width=350;shot.height=197;
+      const g=shot.getContext('2d');
+      for(const id of ['pilot-backdrop','road','pilot-cockpit'])g.drawImage($(id),0,0,shot.width,shot.height);
+      snapshots.set(key,shot.toDataURL('image/jpeg',.82));
+    }catch{}
+  }
   function choose(value){
     if(state.phase!==phase.choose)return;
+    snapshot(q().key);
     stop();state.session.answers[index()]=value;state.phase=phase.answer;save();
     if(mode()==='practice')response(phase.answer);
     else{hud('');controls();render();focus();pulse();}
@@ -1767,18 +1777,24 @@ function playResponseFrame(key,choice,track,p,clock) {
       if(mode()==='practice'&&value===null)return;
       const row=el('div','','result-row'),title=el('div');
       title.append(el('strong',byKey[key].title),el('span',value===byKey[key].answer?'Correct':value===null?'Skipped':'Needs review'));
-      if(key==='red'&&value!==byKey[key].answer){const preview=el('img','','result-preview');preview.src='road-preview.png';preview.alt='';row.append(preview);}
+      const picture=snapshots.get(key)||(key==='red'?'road-preview.png':'');
+      if(picture&&value!==null&&value!==byKey[key].answer){const preview=el('img','','result-preview');preview.src=picture;preview.alt='';row.append(preview);}
       if(value!==null&&value!==byKey[key].answer)title.append(el('p',engine.responseInfo(key,value).rule,'feedback-rule'));
-      row.append(title,btn('Review',()=>review(i),'subtle'));
-      if(value!==null&&value!==byKey[key].answer){const studyRule=link('Study this rule →',studyLink(missed,byKey[key].topic));studyRule.className='primary';row.append(studyRule);}
+      const rowActions=el('div','','result-row-actions');
+      rowActions.append(btn('Review',()=>review(i),'subtle'));
+      if(value!==null&&value!==byKey[key].answer){const studyRule=link('Study this rule →',studyLink(missed,byKey[key].topic));studyRule.className='primary';rowActions.append(studyRule);}
+      row.append(title,rowActions);
       (value===byKey[key].answer?correctList:list).append(row);
     });
     const total=answered();
     const study=link(missed.length?'Study what you missed →':'Browse study chapters →',studyLink(missed));
     study.className=missed.length===1?'subtle':'primary';
     const again=retest.length?link('Take the full test',test):btn('Start again',home,'subtle');
-    const actions=actionBar(study,again);
-    if(missed.length){const retry=link(missed.length===1?'Retest 1 scene →':`Retest ${missed.length} scenes →`,test+'?retest='+encodeURIComponent(missed.join(',')));retry.className='subtle';actions.append(retry);}
+    const actions=actionBar();
+    if(missed.length){const retry=link(missed.length===1?'Retest 1 scene →':`Retest ${missed.length} scenes →`,test+'?retest='+encodeURIComponent(missed.join(',')));retry.className=missed.length===1?'primary':'subtle';actions.append(retry);}
+    if(missed.length!==1)actions.prepend(study);
+    actions.append(again);
+    actions.classList.add('result-next');
     const summary=missed.length?`Review ${missed.length===1?'the scene':`the ${missed.length} scenes`} you missed, then retest.`:retest.length?'You cleared every scene in this retest.':'You answered every attempted scene correctly.';
     const headline=el('div','','result-headline');
     headline.append(el('span',`${correct} of ${total} correct`,'result-score'),el('span','Visual driving test · Session complete','ds-kicker'),heading(missed.length===1?'1 scene to review':missed.length?`${missed.length} scenes to review`:'Session results'),el('p',summary));

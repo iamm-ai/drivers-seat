@@ -23,6 +23,8 @@ button,select,summary { font-family:inherit; }
 .eyebrow,.ds-kicker { font:800 14px/20px var(--ds-body); letter-spacing:.09em; color:var(--ds-muted); }
 .intro .eyebrow { color:var(--ds-muted); }
 .ds-header { background:var(--ds-white); border-bottom:1px solid var(--ds-border); color:var(--ds-ink); }
+/* The header and its menus always sit above page content. */
+.ds-header { position:relative; z-index:40; }
 .ds-inner { width:min(1248px,calc(100% - 48px)); min-height:70px; padding:0; display:grid; grid-template-columns:1fr auto 1fr; gap:18px; }
 .ds-brand,.ds-brand:hover { width:max-content; color:var(--ds-ink); font-size:16px; font-weight:800; min-height:44px; }
 .ds-mark { background:var(--ds-purple); }
@@ -273,6 +275,63 @@ body.cockpit-mode footer { display:none; }
   .result-headline .result-score { position:static; display:inline-block; margin-bottom:6px; }
   .ds-exam-modal { width:calc(100% - 12px); max-width:calc(100% - 12px); }
   .ds-exam-modal :is(.ds-exam-stats-row,.ds-exam-footer-nav,.ds-ai-panel-head) { flex-wrap:wrap; }
+}
+
+/* Cockpit: the driving session gets a dark, large stage; study and results stay light. */
+html:has(body.cockpit-mode) { background:#110e20; }
+body.cockpit-mode { min-height:100vh; }
+body.cockpit-mode { background:radial-gradient(1100px 520px at 50% 0,#2d2552 0,#17132a 62%,#110e20 100%) fixed; color:#f4f1ff; }
+body.cockpit-mode .ds-header { background:#17132a; border-color:#3a3258; color:#f4f1ff; }
+body.cockpit-mode :is(.ds-brand,.ds-brand:hover) { color:#fff; }
+body.cockpit-mode .ds-loop a { color:#beb5da; }
+body.cockpit-mode .ds-loop a[aria-current] { color:#ffe49b; box-shadow:inset 0 -3px #ffe49b; }
+body.cockpit-mode .ds-navigation :is(.ds-ai-settings-trigger,.ds-nav-action,.ds-bm-trigger,.subtle) { background:transparent; color:#f4f1ff; }
+body.cockpit-mode .ds-navigation :is(.ds-ai-settings-trigger,.ds-nav-action,.ds-bm-trigger,.subtle):hover { background:#2d2650; color:#fff; }
+body.cockpit-mode main :is(.test-hud,.test-hud #completed-count,.test-hud #test-count) { color:#d8d1ee; }
+body.cockpit-mode main :is(.hud-score,.hud-score span) { background:#241e40; border-color:#4a406e; color:#f4f1ff; opacity:1; }
+body.cockpit-mode .hud-progress i { background:#3b3360; border-color:#3b3360; }
+body.cockpit-mode .hud-progress i:is(.current,.done) { background:#ffe49b; border-color:#ffe49b; }
+body.cockpit-mode .hud-progress i.done.correct { background:#4fd1a5; border-color:#4fd1a5; }
+body.cockpit-mode .hud-progress i.done.missed { background:#ff8d9b; border-color:#ff8d9b; }
+body.cockpit-mode .hud-controls .subtle { background:#241e40; color:#f4f1ff; border-color:#6a5f91; }
+body.cockpit-mode :is(.test-hud,.hud-controls) :is(button,a):focus-visible,body.cockpit-mode .ds-header :is(a,button):focus-visible { outline-color:#ffe49b; }
+body.cockpit-mode .is-driving .road-panel { border:1px solid #453b6b; box-shadow:0 26px 70px #05030d99; }
+body.cockpit-mode .is-driving .decision { box-shadow:0 18px 46px #05030d80; border-color:#cfc6e8; }
+
+/* The answer panel is white, so the AI explanation inside it uses light colours too. */
+body.cockpit-mode .decision .ds-ai-why-card { background:var(--ds-cream); border-color:var(--ds-border); color:var(--ds-ink); }
+body.cockpit-mode .decision .ds-ai-why-card :is(p,div,span) { color:var(--ds-ink); }
+body.cockpit-mode .decision .ds-ai-why-card :is(.ds-ai-why-section strong,a) { color:var(--ds-purple); }
+body.cockpit-mode .decision .ds-ai-why-card .ds-ai-why-tip { background:white; color:var(--ds-ink); }
+body.cockpit-mode .decision :is(.ds-ai-why-btn,.ds-ai-why-footer button) { background:white; color:var(--ds-purple); border:1px solid var(--control-edge); }
+
+.result-row-actions { display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-left:auto; }
+.result-row-actions :is(a,button) { display:inline-flex; align-items:center; justify-content:center; }
+.result-row-actions a { min-height:44px; padding:0 14px; border-radius:10px; }
+.result-row .feedback-rule { font-size:1rem; line-height:1.4; margin:4px 0 0; }
+.result-next { gap:8px; align-items:center; }
+.result-next :is(a,button) { display:inline-flex; align-items:center; min-height:44px; padding:0 16px; text-decoration:none; border-radius:10px; }
+
+.practice-tile::before { content:''; position:absolute; left:14px; width:20px; height:20px; background:var(--ds-purple); -webkit-mask:var(--tile-icon) center/contain no-repeat; mask:var(--tile-icon) center/contain no-repeat; }
+.practice-tile { padding-left:48px; --tile-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 6c-2-1.5-5-2-9-1v14c4-1 7-.5 9 1 2-1.5 5-2 9-1V5c-4-1-7-.5-9 1zm0 0v14'/%3E%3C/svg%3E"); }
+.practice-tile:nth-child(2) { --tile-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 3h9l4 4v14H6zM9 11h7M9 15h7M9 7h4'/%3E%3C/svg%3E"); }
+.practice-tile:nth-child(3) { --tile-icon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E"); }
+
+@media(min-width:741px) {
+  /* Use the whole window: the stage grows with the screen but always fits its height. */
+  body.cockpit-mode main { width:min(1440px,calc(100% - 48px),max(900px,calc((100vh - 205px) * 1.775 + 394px))); margin-top:20px; }
+  body.cockpit-mode .lesson.is-driving { grid-template-columns:minmax(0,1fr) minmax(320px,380px); }
+  body.cockpit-mode .test-hud { margin-bottom:12px; }
+  .ds-test .lesson.is-home { min-height:min(600px,calc(100vh - 250px)); }
+  .ds-test .lesson.is-home .test-cover { align-self:stretch; height:100%; }
+  .ds-test .lesson.is-home .test-cover .ds-photo { width:100%; height:100%; aspect-ratio:auto; object-fit:cover; }
+  .ds-hero { min-height:min(520px,calc(100vh - 380px)); }
+  .ds-hero .preview img { height:min(470px,calc(100vh - 440px)); min-height:260px; object-fit:cover; aspect-ratio:auto; }
+}
+@media(max-width:740px) {
+  .result-row-actions { width:100%; }
+  .result-row-actions > * { flex:1; }
+  .result-next > * { flex:1 0 100%; justify-content:center; }
 }
 
 @media(prefers-reduced-motion:reduce) { *,*::before,*::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition:none!important; } }
